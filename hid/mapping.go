@@ -320,7 +320,7 @@ func WithMappingRevision(ctx context.Context, revision uint64) context.Context {
 	return context.WithValue(ctx, mappingRevisionKey{}, revision)
 }
 
-func (mouse *Mouse) prepareMapping(ctx context.Context, points ...Point) ([]Point, uint64, error) {
+func (mouse *Mouse) prepareMapping(ctx context.Context, pixels bool, points ...Point) ([]Point, uint64, error) {
 	mapping := mouse.mapping
 	mapping.mu.Lock()
 	defer mapping.mu.Unlock()
@@ -331,8 +331,25 @@ func (mouse *Mouse) prepareMapping(ctx context.Context, points ...Point) ([]Poin
 	if mapping.transition || !state.Ready || state.Transform == nil {
 		return nil, 0, ErrMappingUnavailable
 	}
+	width, height := mouse.width, mouse.height
+	if width == 0 {
+		width = state.Capture.Width
+	}
+	if height == 0 {
+		height = state.Capture.Height
+	}
+	if pixels && (width <= 0 || height <= 0) {
+		return nil, 0, ErrMappingUnavailable
+	}
 	result := make([]Point, len(points))
 	for index, point := range points {
+		if pixels {
+			var err error
+			point, err = pixelPosition(point, width, height)
+			if err != nil {
+				return nil, 0, err
+			}
+		}
 		value, err := state.Transform.apply(point)
 		if err != nil {
 			return nil, 0, err

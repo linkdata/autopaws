@@ -7,19 +7,22 @@ Both require explicit audio selection and use separate FFmpeg video/audio proces
 
 Cropping is disabled by default, preserving the full capture frame.
 
-Optional `-autocrop` uses `screen-width` and `screen-height` to find the centered
-target area, then verifies the surrounding bars are black. When opting in,
-these dimensions must match the target's output aspect. Dark content within
-that area does not change the crop. Keep cropping disabled for captures that
-do not use centered, aspect-preserving scaling. Bars too narrow to verify remain
-visible.
+Optional `-autocrop` applies only when both `screen-width` and `screen-height`
+are explicitly positive. It uses their aspect ratio to find the centered target
+area, then verifies the surrounding bars are black. Either automatic axis keeps
+the full frame; capture size alone does not identify target content. Explicit
+dimensions must match the target's output aspect. Dark content within that area
+does not change the crop. Keep cropping disabled without centered,
+aspect-preserving scaling. Bars too narrow to verify remain visible.
 
 Capture starts on demand and stops after ten seconds without video demand.
 Snapshots wait up to five seconds for a fresh decodable frame and optionally crop
 validated black bars. Linux timestamps reflect device capture; macOS/Windows
 timing estimates pipe receipt and cannot account for FFmpeg/OS buffering. A fresh frame does not
-prove the target finished processing input. Missing capture hardware leaves input
-usable. Device/resolution changes invalidate pending snapshots with `capture changed`.
+prove the target finished processing input. Missing capture hardware leaves
+keyboard, relative movement and position-free button actions usable. Positioned
+API input needs both effective target dimensions. Device/resolution changes
+invalidate pending snapshots with `capture changed`.
 
 For display geometry, see [target setup](target-setup.md#display-mapping).
 

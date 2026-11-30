@@ -1,8 +1,10 @@
 # Target setup
 
 These settings concern the controlled computer, independently of the host OS.
-Set `target-layout` to the target's keyboard layout. Set `screen-width` and
-`screen-height` to its coordinate dimensions; capture resolution can differ.
+Set `target-layout` to the target's keyboard layout. Each omitted or zero
+`screen-width`/`screen-height` follows the negotiated, uncropped capture size.
+Set positive values to choose another coordinate grid. For autocrop, set both
+explicitly to match the target output's aspect ratio.
 
 ## Display setup
 

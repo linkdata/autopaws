@@ -45,8 +45,8 @@ on another host, override it for MCP, for example
 | `token-file` | empty | Read the shared secret from a UTF-8 file instead |
 | `serial-device` | empty | Serial path or Windows `COMn`; empty auto-detects CH340/CH341 |
 | `serial-baud` | `9600` | Supported baud rate below |
-| `screen-width` | `1920` | Positive target coordinate width |
-| `screen-height` | `1080` | Positive target coordinate height |
+| `screen-width` | `0` | Target coordinate width; zero follows negotiated capture width |
+| `screen-height` | `0` | Target coordinate height; zero follows negotiated capture height |
 | `target-layout` | `us104` | Target text layout |
 | `layouts-dir` | empty | Custom layouts, searched before built-ins |
 | `mouse-button-mode` | `relative` | `relative` or `absolute` button reports |
@@ -55,15 +55,22 @@ on another host, override it for MCP, for example
 | `capture-device` | empty | Linux video path, macOS `avfoundation:NAME` or Windows `dshow:NAME`; empty auto-selects |
 | `capture-width` | `1920` | Requested width, 1–4294967295 |
 | `capture-height` | `1080` | Requested height, 1–4294967295 |
-| `autocrop` | `false` | Opt in to cropping verified bars matching the configured target output aspect |
+| `autocrop` | `false` | Crop verified bars using the target aspect; applies only with both screen dimensions explicitly positive |
 | `web-fps` | `20` | Viewer frame rate, 1–120 |
 | `audio-device` | empty | Linux PCM path, macOS `avfoundation:NAME` or Windows `dshow:NAME`; `off` disables audio |
 | `log-level` | `info` | `debug`, `info`, `warn` or `error` |
 | `debug-keys` | `false` | Log input/packet records regardless of log level |
 
 Supported baud rates: 1200, 1800, 2400, 4800, 9600, 19200, 38400, 57600 and 115200.
-Screen dimensions describe target coordinates; capture dimensions describe the
-video stream. A one-pixel target axis maps to HID zero. See
+Screen dimensions define the API's coordinate grid. Each omitted or zero axis
+follows the actual negotiated, uncropped capture size; a positive override fixes
+only that axis. Capture dimensions only request a video size; the device can
+negotiate another.
+
+Unknown automatic axes report zero in `get_device_info` and block positioned
+input until capture delivers a frame. Call `capture_frame` or open the viewer
+to start capture. Keyboard, relative movement and position-free button actions
+remain available. A one-pixel coordinate axis maps to HID zero. See
 [keyboard layouts](CREATING_LAYOUTS.md) for built-in and custom text maps.
 
 Listen addresses accept hostnames, IPv4 and bracketed IPv6. An empty host binds

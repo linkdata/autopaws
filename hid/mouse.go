@@ -26,6 +26,9 @@ type Point struct {
 
 // MouseOptions defines the target size and default button-report mode.
 //
+// Each zero dimension uses the corresponding size last bound by
+// [Mouse.SetMappingCapture]. Until both are known, positioned pixel input returns
+// [ErrMappingUnavailable].
 // ButtonMode is "relative" (also the empty default) or "absolute".
 type MouseOptions struct {
 	Width, Height int
@@ -58,7 +61,7 @@ func NewMouse(controller *Controller, options MouseOptions) (*Mouse, error) {
 	if controller == nil {
 		panic("hid: nil mouse controller")
 	}
-	if options.Width <= 0 || options.Height <= 0 {
+	if options.Width < 0 || options.Height < 0 {
 		return nil, fmt.Errorf("%w: %dx%d", ErrScreenSize, options.Width, options.Height)
 	}
 	relative, err := buttonMode(options.ButtonMode)
@@ -89,11 +92,11 @@ func buttonMode(mode string) (bool, error) {
 	}
 }
 
-func (mouse *Mouse) position(point Point) (Point, error) {
-	if point.X < 0 || point.X >= mouse.width || point.Y < 0 || point.Y >= mouse.height {
-		return Point{}, fmt.Errorf("%w: (%d,%d) in %dx%d", ErrCoordinates, point.X, point.Y, mouse.width, mouse.height)
+func pixelPosition(point Point, width, height int) (Point, error) {
+	if point.X < 0 || point.X >= width || point.Y < 0 || point.Y >= height {
+		return Point{}, fmt.Errorf("%w: (%d,%d) in %dx%d", ErrCoordinates, point.X, point.Y, width, height)
 	}
-	return Point{pixelToHID(point.X, mouse.width), pixelToHID(point.Y, mouse.height)}, nil
+	return Point{pixelToHID(point.X, width), pixelToHID(point.Y, height)}, nil
 }
 
 func pixelToHID(pixel, dimension int) int {
@@ -135,11 +138,7 @@ func (mouse *Mouse) planButton(button string, options ButtonOptions) (buttonPlan
 		}
 	}
 	if options.Position != nil {
-		var err error
-		plan.position, err = mouse.position(*options.Position)
-		if err != nil {
-			return plan, err
-		}
+		plan.position = *options.Position
 		plan.positioned = true
 	}
 	return plan, nil
@@ -147,11 +146,7 @@ func (mouse *Mouse) planButton(button string, options ButtonOptions) (buttonPlan
 
 // MoveAbs moves to a target-screen pixel, preserving held buttons.
 func (mouse *Mouse) MoveAbs(ctx context.Context, x, y int) error {
-	position, err := mouse.position(Point{x, y})
-	if err != nil {
-		return err
-	}
-	points, revision, err := mouse.prepareMapping(ctx, position)
+	points, revision, err := mouse.prepareMapping(ctx, true, Point{x, y})
 	if err != nil {
 		return err
 	}
@@ -165,7 +160,7 @@ func (mouse *Mouse) mappedButton(ctx context.Context, button string, options But
 	if err != nil || !plan.positioned {
 		return plan, err
 	}
-	points, revision, err := mouse.prepareMapping(ctx, plan.position)
+	points, revision, err := mouse.prepareMapping(ctx, true, plan.position)
 	if err != nil {
 		return buttonPlan{}, err
 	}
@@ -307,15 +302,11 @@ func (mouse *Mouse) Drag(ctx context.Context, start, end Point, button, mode str
 	if err != nil {
 		return err
 	}
-	endPosition, err := mouse.position(end)
+	points, revision, err := mouse.prepareMapping(ctx, true, plan.position, end)
 	if err != nil {
 		return err
 	}
-	points, revision, err := mouse.prepareMapping(ctx, plan.position, endPosition)
-	if err != nil {
-		return err
-	}
-	plan.position, endPosition = points[0], points[1]
+	plan.position, end = points[0], points[1]
 	return mouse.runMapped(ctx, revision, func(current *action) error {
 		if err := mouse.setButtons(current, mouse.controller.buttons|plan.bit, plan); err != nil {
 			return err
@@ -323,13 +314,13 @@ func (mouse *Mouse) Drag(ctx context.Context, start, end Point, button, mode str
 		if err := wait(current.ctx, 50*time.Millisecond); err != nil {
 			return err
 		}
-		if err := mouse.moveAbs(current, endPosition); err != nil {
+		if err := mouse.moveAbs(current, end); err != nil {
 			return err
 		}
 		if err := wait(current.ctx, 50*time.Millisecond); err != nil {
 			return err
 		}
-		plan.position = endPosition
+		plan.position = end
 		return mouse.setButtons(current, mouse.controller.buttons&^plan.bit, plan)
 	})
 }

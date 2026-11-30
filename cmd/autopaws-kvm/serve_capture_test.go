@@ -208,6 +208,68 @@ func TestRuntimeCaptureSelectionConfigAndLazyFreshAPI(t *testing.T) {
 	}
 }
 
+func TestRuntimeScreenDimensionsFollowNegotiatedCapture(t *testing.T) {
+	for _, test := range []struct {
+		name                                     string
+		width, height, targetWidth, targetHeight int
+	}{
+		{"automatic", 0, 0, 128, 96},
+		{"fixed size", 1920, 1080, 1920, 1080},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			cfg := runtimeConfig()
+			cfg.ScreenWidth, cfg.ScreenHeight = test.width, test.height
+			cfg.CaptureWidth, cfg.CaptureHeight = 320, 240
+			source := newRuntimeVideoSource(runtimeVideoFrame(runtimeVideoJPEG(t, 180), 2000))
+			port := &runtimeTransport{}
+			run := startCaptureRuntime(t, cfg, port, func(options capture.Options) (*capture.Manager, error) {
+				options.Device = "/fixture"
+				options.MonotonicNow = func() (int64, error) { return 1_000_000, nil }
+				options.OpenSource = func(context.Context, string, v4l2.Options) (capture.Source, error) { return source, nil }
+				return capture.New(options)
+			}, nil)
+			var info struct {
+				Config struct {
+					Width  int `json:"screen_width"`
+					Height int `json:"screen_height"`
+				}
+			}
+			if err := runtimeCall(run.client, "get_device_info", nil, &info); err != nil || info.Config.Width != test.width || info.Config.Height != test.height {
+				t.Fatalf("initial screen dimensions=%+v: %v", info.Config, err)
+			}
+			if test.width == 0 {
+				if err := runtimeCall(run.client, "mouse_move", map[string]int{"x": 0, "y": 0}, nil); !errors.Is(err, apiwire.ErrMappingUnavailable) {
+					t.Fatalf("positioned input without capture=%v", err)
+				}
+			}
+			var frame struct {
+				Width, Height int
+				TargetWidth   int `json:"target_width"`
+				TargetHeight  int `json:"target_height"`
+			}
+			if err := runtimeCall(run.client, "capture_frame", nil, &frame); err != nil {
+				t.Fatal(err)
+			}
+			if frame.Width != 128 || frame.Height != 96 || frame.TargetWidth != test.targetWidth || frame.TargetHeight != test.targetHeight {
+				t.Fatalf("negotiated capture or target dimensions=%+v; target want %dx%d", frame, test.targetWidth, test.targetHeight)
+			}
+			if err := runtimeCall(run.client, "get_device_info", nil, &info); err != nil || info.Config.Width != test.targetWidth || info.Config.Height != test.targetHeight {
+				t.Fatalf("resolved screen dimensions=%+v: %v", info.Config, err)
+			}
+			if err := runtimeCall(run.client, "mouse_move", map[string]int{"x": test.targetWidth - 1, "y": test.targetHeight - 1}, nil); err != nil {
+				t.Fatal(err)
+			}
+			_, _, frames := port.snapshot()
+			if len(frames) == 0 || !bytes.Equal(frames[len(frames)-1], ch9329.MouseAbsolute(0, 4095, 4095, 0)) {
+				t.Fatalf("target edge did not reach HID edge: %x", frames)
+			}
+			if err := stopCaptureRuntime(t, run); err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+}
+
 func TestRuntimeCaptureDiscoveryFailureKeepsInputAndSetters(t *testing.T) {
 	for _, discoveryErr := range []error{nil, errors.New("discovery permission failure")} {
 		name := "no video"

@@ -26,8 +26,8 @@ func writeConfig(t *testing.T, contents string) string {
 
 func TestDefaults(t *testing.T) {
 	want := Config{
-		API:        "127.0.0.1:9329",
-		SerialBaud: 9600, ScreenWidth: 1920, ScreenHeight: 1080,
+		API:          "127.0.0.1:9329",
+		SerialBaud:   9600,
 		TargetLayout: "us104", MouseButtonMode: "relative",
 		CaptureWidth: 1920, CaptureHeight: 1080,
 		WebFPS: 20, LogLevel: "info",
@@ -145,9 +145,10 @@ debug-keys: true
 
 	want.API, want.Web, want.Autocrop, want.DebugKeys = "", ":0", false, false
 	want.SerialDevice, want.AudioDevice, want.WebFPS = "", "", 1
+	want.ScreenWidth = 0
 	got, _, err = Parse([]string{
 		"-config", path, "-api=", "-web", ":0", "-autocrop=false", "-debug-keys=false",
-		"-serial-device=", "-audio-device=", "-web-fps", "1",
+		"-serial-device=", "-audio-device=", "-web-fps", "1", "-screen-width=0",
 	})
 	if err != nil || got != want {
 		t.Fatalf("explicit zero/false/empty overlay = %+v, %v; want %+v", got, err, want)
@@ -254,7 +255,7 @@ func TestFileAndArgumentErrors(t *testing.T) {
 func TestAggregatedValidation(t *testing.T) {
 	cfg := Defaults()
 	cfg.API, cfg.Web = "missing-port", ":65536"
-	cfg.SerialBaud, cfg.ScreenWidth, cfg.ScreenHeight = 1, 0, -1
+	cfg.SerialBaud, cfg.ScreenWidth, cfg.ScreenHeight = 1, -1, -1
 	cfg.TargetLayout, cfg.MouseButtonMode = "missing-layout", "wrong"
 	cfg.CaptureDevice, cfg.CaptureWidth, cfg.CaptureHeight = "0", 0, -1
 	cfg.WebFPS, cfg.AudioDevice, cfg.LogLevel = 0, "2", "verbose"
@@ -270,7 +271,7 @@ func TestAggregatedValidation(t *testing.T) {
 		}
 		last = position
 	}
-	if _, _, err := Parse([]string{"-api", ":9329", "-serial-baud", "0", "-screen-width", "0", "-web-fps", "121"}); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "screen-width:") || !strings.Contains(err.Error(), "web-fps:") {
+	if _, _, err := Parse([]string{"-api", ":9329", "-serial-baud", "0", "-screen-width", "-1", "-web-fps", "121"}); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "screen-width:") || !strings.Contains(err.Error(), "web-fps:") {
 		t.Fatalf("merged validation = %v", err)
 	}
 }

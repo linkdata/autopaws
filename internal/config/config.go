@@ -33,8 +33,8 @@ type Config struct {
 	TokenFile            string
 	SerialDevice         string
 	SerialBaud           int
-	ScreenWidth          int
-	ScreenHeight         int
+	ScreenWidth          int // Zero uses the negotiated capture width.
+	ScreenHeight         int // Zero uses the negotiated capture height.
 	TargetLayout         string
 	LayoutsDir           string
 	MouseButtonMode      string
@@ -50,11 +50,11 @@ type Config struct {
 	DebugKeys            bool
 }
 
-// Defaults returns the built-in settings with the loopback API enabled.
+// Defaults returns settings with a loopback API and automatic screen dimensions.
 func Defaults() Config {
 	return Config{
-		API:        "127.0.0.1:9329",
-		SerialBaud: 9600, ScreenWidth: 1920, ScreenHeight: 1080,
+		API:          "127.0.0.1:9329",
+		SerialBaud:   9600,
 		TargetLayout: "us104", MouseButtonMode: "relative",
 		CaptureWidth: 1920, CaptureHeight: 1080,
 		WebFPS: 20, LogLevel: "info",
@@ -85,8 +85,8 @@ func (cfg Config) Validate() error {
 		name  string
 		value int
 	}{{"screen-width", cfg.ScreenWidth}, {"screen-height", cfg.ScreenHeight}} {
-		if dimension.value <= 0 {
-			problems = append(problems, fmt.Errorf("%s: must be positive", dimension.name))
+		if dimension.value < 0 {
+			problems = append(problems, fmt.Errorf("%s: must be zero (automatic) or positive", dimension.name))
 		}
 	}
 	if _, err := hid.LoadLayout(cfg.TargetLayout, cfg.LayoutsDir); err != nil {

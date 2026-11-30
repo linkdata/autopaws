@@ -529,7 +529,7 @@ func TestRuntimeStartupAndServeFailuresCloseOwnedTransport(t *testing.T) {
 			port := &runtimeTransport{closeErr: closeFailure}
 			cfg := runtimeConfig()
 			if stage == "mouse" {
-				cfg.ScreenWidth = 0
+				cfg.ScreenWidth = -1
 			}
 			err := serveWith(context.Background(), cfg, io.Discard, runtimeFactories{
 				newTransport: func(serial.Options) (hid.Transport, error) { return port, nil },
