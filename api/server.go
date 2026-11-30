@@ -35,7 +35,7 @@ type Options struct {
 	Token                     string
 	SerialDevice              string
 	SerialBaud                int
-	ScreenWidth, ScreenHeight int
+	ScreenWidth, ScreenHeight int // Zero axes report negotiated capture dimensions; match the mouse options.
 	KeyboardLayout            string
 	LayoutsDir                string
 	ButtonMode                string

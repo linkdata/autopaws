@@ -323,10 +323,11 @@ func (server *Server) deviceInfo(ctx context.Context, data json.RawMessage) (any
 		return nil, err
 	}
 	options := server.options
+	width, height := server.screenDimensions(server.mouse.Mapping().Capture)
 	return map[string]any{
 		"serial": map[string]any{"device": options.SerialDevice, "baud": options.SerialBaud, "auto_detect": options.SerialDevice == ""},
 		"config": map[string]any{
-			"screen_width": options.ScreenWidth, "screen_height": options.ScreenHeight,
+			"screen_width": width, "screen_height": height,
 			"keyboard_layout": server.keyboardLayout(), "serial_baud": options.SerialBaud,
 			"mouse_button_mode":      options.ButtonMode,
 			"mouse_absolute_refresh": options.AbsoluteRefresh,

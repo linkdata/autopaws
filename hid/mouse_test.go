@@ -184,14 +184,12 @@ func TestMouseCoordinates(t *testing.T) {
 		{Point{0, 1079}, Point{0, 4095}},
 		{Point{1919, 0}, Point{4095, 0}},
 	} {
-		_, mouse, _ := mouseFixture(t, MouseOptions{Width: 1920, Height: 1080})
-		if got, err := mouse.position(vector.point); err != nil || got != vector.want {
+		if got, err := pixelPosition(vector.point, 1920, 1080); err != nil || got != vector.want {
 			t.Fatalf("corner mapping=%v, %v; want %v", got, err, vector.want)
 		}
 	}
-	_, enormous, _ := mouseFixture(t, MouseOptions{Width: math.MaxInt, Height: math.MaxInt})
 	for _, vector := range []struct{ pixel, want int }{{0, 0}, {1, 0}, {(math.MaxInt - 1) / 2, 2048}, {math.MaxInt - 1, 4095}} {
-		got, err := enormous.position(Point{vector.pixel, vector.pixel})
+		got, err := pixelPosition(Point{vector.pixel, vector.pixel}, math.MaxInt, math.MaxInt)
 		if err != nil || got != (Point{vector.want, vector.want}) {
 			t.Fatalf("large coordinate %d maps to %v, %v; want %d", vector.pixel, got, err, vector.want)
 		}
@@ -228,7 +226,7 @@ func TestMouseValidationDoesNotChangeHeldState(t *testing.T) {
 			t.Fatalf("invalid input changed held state or emitted input: %d/%d buttons=%d", prepares, writes, controller.buttons)
 		}
 	}
-	for _, options := range []MouseOptions{{Width: 0, Height: 1}, {Width: 1, Height: -1}, {Width: math.MinInt, Height: 1}} {
+	for _, options := range []MouseOptions{{Width: -1, Height: 1}, {Width: 1, Height: -1}, {Width: math.MinInt, Height: 1}} {
 		if _, err := NewMouse(controller, options); !errors.Is(err, ErrScreenSize) {
 			t.Fatalf("invalid dimensions accepted: %v", err)
 		}

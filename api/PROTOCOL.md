@@ -112,12 +112,19 @@ last character/tag/step and must be from 0 through 60000 ms. Explicit zero disab
 that delay. Multi-stroke layout characters have no character delay between their
 strokes. Sequences may contain at most 4096 steps; an empty array is valid.
 
-Absolute coordinates are **configured target-screen pixels**:
+Absolute coordinates use the **effective target coordinate grid**:
 `0 <= x < screen_width`, `0 <= y < screen_height`. Both position fields must be
 supplied together, including when both are zero. Their first and last pixels map
 exactly onto HID 0 and 4095 in legacy mode; a one-pixel axis maps to zero. Extended
 mode applies the configured shared mapping after normalization. Screenshot pixels may
 have different dimensions: MCP performs that conversion using its latest screenshot.
+
+Each omitted or zero `screen-width`/`screen-height` follows that axis of the
+actual negotiated, uncropped capture size. A positive override fixes only that
+axis. Unknown automatic axes are zero in `get_device_info`; positioned actions
+return `mouse mapping unavailable` until capture delivers a frame. Call
+`capture_frame` or open the viewer to start capture. Keyboard, relative moves and
+position-free button actions do not require capture dimensions.
 
 The KVM flag `-mouse-absolute-refresh` (YAML `mouse-absolute-refresh: true`) opts
 in to refreshing absolute positions; it defaults to `false`. With it enabled
@@ -195,7 +202,7 @@ is the range actually addressed by absolute HID, which can differ from the
 virtual desktop on Windows or macOS. Dimensions and offsets must use the same
 desktop units; do not mix logical and physical coordinates.
 Widths/heights must each be at least two and the display must fit in the span.
-Configured screen dimensions remain the API's local coordinate grid,
+Effective screen dimensions remain the API's local coordinate grid,
 independently of these desktop bounds.
 
 An offset cannot make an unreachable display accessible to absolute HID. Use a
@@ -319,16 +326,18 @@ for macOS compatibility limits.
 ## Device information and capture
 
 `get_device_info` takes no parameters and succeeds without opening serial hardware
-or finding a capture card. Serial/config fields describe **configured settings**,
-not a claim that the device is connected. `config.keyboard_layout` is the active
-runtime selection, initially the CLI/YAML startup layout.
+or finding a capture card. Serial fields describe configured settings, not
+device connectivity. `config.screen_width` and `screen_height` report effective
+dimensions: explicit axes stay fixed; automatic axes are zero until a frame
+binds the capture size. `config.keyboard_layout` is the active runtime selection,
+initially the CLI/YAML startup layout.
 `config.mouse_absolute_refresh` reports the startup refresh setting:
 
 ```json
 {
   "serial":{"device":"","baud":9600,"auto_detect":true},
   "config":{
-    "screen_width":1920,"screen_height":1080,"keyboard_layout":"us104",
+    "screen_width":0,"screen_height":0,"keyboard_layout":"us104",
     "serial_baud":9600,"mouse_button_mode":"relative",
     "mouse_absolute_refresh":false
   },
@@ -371,16 +380,20 @@ snapshot still waits for a read started after the request, but
 FFmpeg/OS buffering means this does not establish camera capture freshness.
 
 Snapshots are validated JPEGs. Cropping is disabled by default. Opt-in autocrop
-uses the configured target aspect ratio to validate a centered, aspect-preserving target
-area; matching capture/target aspects are never cropped. Uncropped images
-are not re-encoded; cropped images use quality-85 encoding. Width/height describe the returned image, which can differ
-from both requested capture size and configured target coordinates. There is no
-quality parameter. Capture starts on demand and stops after ten idle seconds.
+validates a centered, aspect-preserving target area against the screen aspect
+ratio, with both dimensions explicitly positive. Either automatic axis keeps
+the full frame; matching capture/target aspects are never cropped.
+Uncropped images are not re-encoded; cropped images use quality-85 encoding.
+Width/height describe the returned image, which can differ from requested capture
+size and effective target coordinates. There is no quality parameter. Capture
+starts on demand and stops after ten idle seconds.
 
-`target_width` and `target_height` are the configured target coordinate dimensions,
-independent of the captured image size and crop. Reading them with a snapshot
-does not enumerate devices. If both fields are absent, clients may fall back to
-`get_device_info.config.screen_width` and `screen_height`. A partially present
+`target_width` and `target_height` are positive effective target coordinate
+dimensions bound to that snapshot. Automatic axes use the negotiated raw frame
+size; explicit axes retain their configured values, independently of cropping.
+Reading them with a snapshot does not enumerate devices. If both fields are
+absent, clients may fall back to `get_device_info.config.screen_width` and
+`screen_height`. A partially present
 pair or nonpositive/noninteger dimensions is an invalid snapshot response.
 
 `mapping_revision` binds positioned input to the shared mapping for this capture.
@@ -392,6 +405,8 @@ without exposing it as a mouse-tool option.
 Every device or resolution change accepted by a setter increments the settings
 generation, flushes queued old frames and resets crop detection. Pending
 old-generation snapshots fail with `capture changed`; callers retry explicitly.
+Capture context changes clear automatic target axes until a frame rebinds them;
+explicit axes remain fixed.
 Idle opens retain that generation. Native sources on Linux, macOS and Windows
 are closed and retried while demand remains after a failure or five seconds
 without a successfully processed frame. Retries use a one-second backoff;
@@ -403,7 +418,7 @@ failed open preserves that selection.
 Resolution changes store the requested size while idle and reopen an active
 source. Failed opens preserve the selection and settings for repair. Without a
 selected device, resolution changes return `unavailable`. Missing capture hardware
-and discovery failures leave HID input and device selection usable.
+and discovery failures leave keyboard/relative input and device selection usable.
 
 Each listed device has this shape; format order is the driver's order:
 
@@ -459,7 +474,7 @@ minimal `{"error":"unavailable"}` capture object.
 | `device busy` | Another cooperating process owns the serial port |
 | `capture changed` | Pending snapshot cancelled by a capture selection/resolution change |
 | `mouse mapping changed` | Positioned input refers to an obsolete mapping revision |
-| `mouse mapping unavailable` | Extended positioned input has no configured absolute mapping |
+| `mouse mapping unavailable` | Positioned input lacks resolved target dimensions or extended display geometry |
 
 The optional `detail` contains diagnostics, including the unsupported rune's
 position and cleanup errors. Match the stable code, not the detail text.

@@ -25,7 +25,7 @@ USB HID keyboard/mouse support.
 
 Follow the board's pinout if its UART components are separate. Match target
 output and capture resolution where possible, and set the target keyboard
-layout and coordinate dimensions separately from capture dimensions.
+layout. Target coordinates follow the negotiated capture size unless overridden.
 
 ## Install
 

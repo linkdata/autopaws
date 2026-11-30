@@ -106,6 +106,24 @@ func (server *Server) captureInfo(ctx context.Context) any {
 	return result
 }
 
+func (server *Server) screenDimensions(binding hid.MappingCapture) (width, height int) {
+	width, height = server.options.ScreenWidth, server.options.ScreenHeight
+	if width == 0 {
+		width = binding.Width
+	}
+	if height == 0 {
+		height = binding.Height
+	}
+	return
+}
+
+func (server *Server) bindCaptureSettings(ctx context.Context) {
+	info := server.options.Capture.Info()
+	if err := server.mouse.SetMappingCapture(ctx, hid.MappingCapture{Device: info.Device, Generation: info.Generation}); err != nil && ctx.Err() == nil && server.options.Logger != nil {
+		server.options.Logger.Warn("mouse capture mapping update failed", "error", err)
+	}
+}
+
 func (server *Server) captureFrame(ctx context.Context, data json.RawMessage) (any, error) {
 	if err := params(data, &struct{}{}); err != nil {
 		return nil, err
@@ -136,6 +154,7 @@ func (server *Server) captureFrame(ctx context.Context, data json.RawMessage) (a
 	if bindingErr != nil && server.options.Logger != nil {
 		server.options.Logger.Warn("mouse release failed while binding capture", "error", bindingErr)
 	}
+	width, height := server.screenDimensions(bound)
 	return struct {
 		JPEG            []byte `json:"jpeg_b64"`
 		Width           int    `json:"width"`
@@ -144,7 +163,7 @@ func (server *Server) captureFrame(ctx context.Context, data json.RawMessage) (a
 		TargetHeight    int    `json:"target_height"`
 		MappingRevision uint64 `json:"mapping_revision"`
 		FrameSequence   uint64 `json:"frame_sequence"`
-	}{frame.JPEG, frame.Width, frame.Height, server.options.ScreenWidth, server.options.ScreenHeight, mapping.Revision, frame.Sequence}, nil
+	}{frame.JPEG, frame.Width, frame.Height, width, height, mapping.Revision, frame.Sequence}, nil
 }
 
 func (server *Server) listCaptureDevices(ctx context.Context, data json.RawMessage) (any, error) {
@@ -189,6 +208,7 @@ func (server *Server) setCaptureDevice(ctx context.Context, data json.RawMessage
 	if err := server.options.Capture.SetDevice(ctx, *request.Device); err != nil {
 		return nil, err
 	}
+	server.bindCaptureSettings(ctx)
 	return server.captureInfo(ctx), nil
 }
 
@@ -218,5 +238,6 @@ func (server *Server) setCaptureResolution(ctx context.Context, data json.RawMes
 	if err := server.options.Capture.SetResolution(ctx, *request.Width, *request.Height); err != nil {
 		return nil, err
 	}
+	server.bindCaptureSettings(ctx)
 	return server.captureInfo(ctx), nil
 }

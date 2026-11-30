@@ -123,7 +123,7 @@ func (browser *Browser) Move(ctx context.Context, x, y int) error {
 	if err != nil {
 		return browser.mappingFailure(ctx, err)
 	}
-	points, revision, err := browser.mouse.prepareMapping(ctx, point)
+	points, revision, err := browser.mouse.prepareMapping(ctx, false, point)
 	if err != nil {
 		return browser.mappingFailure(ctx, err)
 	}
@@ -141,7 +141,7 @@ func (browser *Browser) Buttons(ctx context.Context, x, y, buttons int) error {
 	if buttons < 0 || buttons > 7 {
 		return browser.mappingFailure(ctx, fmt.Errorf("%w: mask %d", ErrButton, buttons))
 	}
-	points, revision, err := browser.mouse.prepareMapping(ctx, point)
+	points, revision, err := browser.mouse.prepareMapping(ctx, false, point)
 	if err != nil {
 		return browser.mappingFailure(ctx, err)
 	}

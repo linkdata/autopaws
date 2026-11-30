@@ -109,7 +109,7 @@ source-block sequence identifies dropped blocks; audio configuration generation
 distinguishes stream restarts.
 
 Video payload is the normalized source JPEG. Crop metadata gives the
-visible target area, validated against the configured target aspect ratio;
+visible target area, validated when both target dimensions are explicitly set;
 a full-frame crop represents no border removal. Source
 dimensions describe the JPEG, not the browser canvas or the configured target's
 pixel dimensions.
