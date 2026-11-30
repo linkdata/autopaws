@@ -1,0 +1,2515 @@
+{
+  "note": "Cases use a 4096x4096 screen, so pixel and HID coordinates are equal. mouse_coordinates.json covers other screen sizes.",
+  "cases": [
+    {
+      "name": "click_positioned_absolute_default_left",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "absolute",
+      "steps": [
+        {
+          "method": "click",
+          "args": [
+            "left",
+            10,
+            20
+          ],
+          "options": {
+            "button_mode": null
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702010a001400002e"
+            },
+            {
+              "kind": "sleep",
+              "milliseconds": 10.0
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00040702000a001400002d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "click_positioned_absolute_default_right",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "absolute",
+      "steps": [
+        {
+          "method": "click",
+          "args": [
+            "right",
+            10,
+            20
+          ],
+          "options": {
+            "button_mode": null
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702020a001400002f"
+            },
+            {
+              "kind": "sleep",
+              "milliseconds": 10.0
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00040702000a001400002d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "click_positioned_absolute_default_middle",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "absolute",
+      "steps": [
+        {
+          "method": "click",
+          "args": [
+            "middle",
+            10,
+            20
+          ],
+          "options": {
+            "button_mode": null
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702040a0014000031"
+            },
+            {
+              "kind": "sleep",
+              "milliseconds": 10.0
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00040702000a001400002d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "click_unpositioned_absolute_default",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "absolute",
+      "steps": [
+        {
+          "method": "click",
+          "args": [
+            "middle"
+          ],
+          "options": {
+            "button_mode": null
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab000505010400000011"
+            },
+            {
+              "kind": "sleep",
+              "milliseconds": 10.0
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501000000000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "down_up_positioned_absolute_default",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "absolute",
+      "steps": [
+        {
+          "method": "mouse_down",
+          "args": [
+            "right",
+            1,
+            2
+          ],
+          "options": {
+            "button_mode": null
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab0004070202010002000014"
+            }
+          ],
+          "held_buttons_after": 2,
+          "error": null
+        },
+        {
+          "method": "mouse_up",
+          "args": [
+            "right",
+            5,
+            6
+          ],
+          "options": {
+            "button_mode": null
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab000407020005000600001a"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "drag_relevant_absolute_default",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "absolute",
+      "steps": [
+        {
+          "method": "mouse_down",
+          "args": [
+            "left",
+            10,
+            20
+          ],
+          "options": {
+            "button_mode": null
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702010a001400002e"
+            }
+          ],
+          "held_buttons_after": 1,
+          "error": null
+        },
+        {
+          "method": "move_absolute",
+          "args": [
+            100,
+            200
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702016400c800003c"
+            }
+          ],
+          "held_buttons_after": 1,
+          "error": null
+        },
+        {
+          "method": "mouse_up",
+          "args": [
+            "left",
+            100,
+            200
+          ],
+          "options": {
+            "button_mode": null
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702006400c800003b"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "click_positioned_absolute_same_override_left",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "absolute",
+      "steps": [
+        {
+          "method": "click",
+          "args": [
+            "left",
+            10,
+            20
+          ],
+          "options": {
+            "button_mode": "absolute"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702010a001400002e"
+            },
+            {
+              "kind": "sleep",
+              "milliseconds": 10.0
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00040702000a001400002d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "click_positioned_absolute_same_override_right",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "absolute",
+      "steps": [
+        {
+          "method": "click",
+          "args": [
+            "right",
+            10,
+            20
+          ],
+          "options": {
+            "button_mode": "absolute"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702020a001400002f"
+            },
+            {
+              "kind": "sleep",
+              "milliseconds": 10.0
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00040702000a001400002d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "click_positioned_absolute_same_override_middle",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "absolute",
+      "steps": [
+        {
+          "method": "click",
+          "args": [
+            "middle",
+            10,
+            20
+          ],
+          "options": {
+            "button_mode": "absolute"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702040a0014000031"
+            },
+            {
+              "kind": "sleep",
+              "milliseconds": 10.0
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00040702000a001400002d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "click_unpositioned_absolute_same_override",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "absolute",
+      "steps": [
+        {
+          "method": "click",
+          "args": [
+            "middle"
+          ],
+          "options": {
+            "button_mode": "absolute"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab000505010400000011"
+            },
+            {
+              "kind": "sleep",
+              "milliseconds": 10.0
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501000000000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "down_up_positioned_absolute_same_override",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "absolute",
+      "steps": [
+        {
+          "method": "mouse_down",
+          "args": [
+            "right",
+            1,
+            2
+          ],
+          "options": {
+            "button_mode": "absolute"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab0004070202010002000014"
+            }
+          ],
+          "held_buttons_after": 2,
+          "error": null
+        },
+        {
+          "method": "mouse_up",
+          "args": [
+            "right",
+            5,
+            6
+          ],
+          "options": {
+            "button_mode": "absolute"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab000407020005000600001a"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "drag_relevant_absolute_same_override",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "absolute",
+      "steps": [
+        {
+          "method": "mouse_down",
+          "args": [
+            "left",
+            10,
+            20
+          ],
+          "options": {
+            "button_mode": "absolute"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702010a001400002e"
+            }
+          ],
+          "held_buttons_after": 1,
+          "error": null
+        },
+        {
+          "method": "move_absolute",
+          "args": [
+            100,
+            200
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702016400c800003c"
+            }
+          ],
+          "held_buttons_after": 1,
+          "error": null
+        },
+        {
+          "method": "mouse_up",
+          "args": [
+            "left",
+            100,
+            200
+          ],
+          "options": {
+            "button_mode": "absolute"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702006400c800003b"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "click_positioned_absolute_other_override_left",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "absolute",
+      "steps": [
+        {
+          "method": "click",
+          "args": [
+            "left",
+            10,
+            20
+          ],
+          "options": {
+            "button_mode": "relative"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702000a001400002d"
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501010000000e"
+            },
+            {
+              "kind": "sleep",
+              "milliseconds": 10.0
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00040702000a001400002d"
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501000000000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "click_positioned_absolute_other_override_right",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "absolute",
+      "steps": [
+        {
+          "method": "click",
+          "args": [
+            "right",
+            10,
+            20
+          ],
+          "options": {
+            "button_mode": "relative"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702000a001400002d"
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501020000000f"
+            },
+            {
+              "kind": "sleep",
+              "milliseconds": 10.0
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00040702000a001400002d"
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501000000000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "click_positioned_absolute_other_override_middle",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "absolute",
+      "steps": [
+        {
+          "method": "click",
+          "args": [
+            "middle",
+            10,
+            20
+          ],
+          "options": {
+            "button_mode": "relative"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702000a001400002d"
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab000505010400000011"
+            },
+            {
+              "kind": "sleep",
+              "milliseconds": 10.0
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00040702000a001400002d"
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501000000000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "click_unpositioned_absolute_other_override",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "absolute",
+      "steps": [
+        {
+          "method": "click",
+          "args": [
+            "middle"
+          ],
+          "options": {
+            "button_mode": "relative"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab000505010400000011"
+            },
+            {
+              "kind": "sleep",
+              "milliseconds": 10.0
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501000000000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "down_up_positioned_absolute_other_override",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "absolute",
+      "steps": [
+        {
+          "method": "mouse_down",
+          "args": [
+            "right",
+            1,
+            2
+          ],
+          "options": {
+            "button_mode": "relative"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab0004070200010002000012"
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501020000000f"
+            }
+          ],
+          "held_buttons_after": 2,
+          "error": null
+        },
+        {
+          "method": "mouse_up",
+          "args": [
+            "right",
+            5,
+            6
+          ],
+          "options": {
+            "button_mode": "relative"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab000407020005000600001a"
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501000000000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "drag_relevant_absolute_other_override",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "absolute",
+      "steps": [
+        {
+          "method": "mouse_down",
+          "args": [
+            "left",
+            10,
+            20
+          ],
+          "options": {
+            "button_mode": "relative"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702000a001400002d"
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501010000000e"
+            }
+          ],
+          "held_buttons_after": 1,
+          "error": null
+        },
+        {
+          "method": "move_absolute",
+          "args": [
+            100,
+            200
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702006400c800003b"
+            }
+          ],
+          "held_buttons_after": 1,
+          "error": null
+        },
+        {
+          "method": "mouse_up",
+          "args": [
+            "left",
+            100,
+            200
+          ],
+          "options": {
+            "button_mode": "relative"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702006400c800003b"
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501000000000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "multiple_held_buttons_absolute",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "absolute",
+      "steps": [
+        {
+          "method": "mouse_down",
+          "args": [
+            "left"
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00050501010000000e"
+            }
+          ],
+          "held_buttons_after": 1,
+          "error": null
+        },
+        {
+          "method": "mouse_down",
+          "args": [
+            "right"
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab000505010300000010"
+            }
+          ],
+          "held_buttons_after": 3,
+          "error": null
+        },
+        {
+          "method": "mouse_down",
+          "args": [
+            "middle"
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab000505010700000014"
+            }
+          ],
+          "held_buttons_after": 7,
+          "error": null
+        },
+        {
+          "method": "move_absolute",
+          "args": [
+            3000,
+            2000
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab0004070200b80bd00700a9"
+            }
+          ],
+          "held_buttons_after": 7,
+          "error": null
+        },
+        {
+          "method": "move_relative",
+          "args": [
+            -127,
+            127
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab0005050107817f0014"
+            }
+          ],
+          "held_buttons_after": 7,
+          "error": null
+        },
+        {
+          "method": "scroll",
+          "args": [
+            -3
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00050501070000fd11"
+            }
+          ],
+          "held_buttons_after": 7,
+          "error": null
+        },
+        {
+          "method": "mouse_up",
+          "args": [
+            "left"
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab000505010600000013"
+            }
+          ],
+          "held_buttons_after": 6,
+          "error": null
+        },
+        {
+          "method": "mouse_up",
+          "args": [
+            "right"
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab000505010400000011"
+            }
+          ],
+          "held_buttons_after": 4,
+          "error": null
+        },
+        {
+          "method": "mouse_up",
+          "args": [
+            "middle"
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00050501000000000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        },
+        {
+          "method": "scroll",
+          "args": [
+            3
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab000505010000000310"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "per_call_override_does_not_persist_absolute",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "absolute",
+      "steps": [
+        {
+          "method": "mouse_down",
+          "args": [
+            "left",
+            10,
+            20
+          ],
+          "options": {
+            "button_mode": "relative"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702000a001400002d"
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501010000000e"
+            }
+          ],
+          "held_buttons_after": 1,
+          "error": null
+        },
+        {
+          "method": "mouse_up",
+          "args": [
+            "left",
+            10,
+            20
+          ],
+          "options": {
+            "button_mode": "relative"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702000a001400002d"
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501000000000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        },
+        {
+          "method": "mouse_down",
+          "args": [
+            "right",
+            30,
+            40
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702021e0028000057"
+            }
+          ],
+          "held_buttons_after": 2,
+          "error": null
+        },
+        {
+          "method": "mouse_up",
+          "args": [
+            "right",
+            30,
+            40
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702001e0028000055"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "motion_and_scroll_boundaries_absolute",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "absolute",
+      "steps": [
+        {
+          "method": "move_relative",
+          "args": [
+            -127,
+            127
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab0005050100817f000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        },
+        {
+          "method": "move_relative",
+          "args": [
+            0,
+            0
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00050501000000000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        },
+        {
+          "method": "move_relative",
+          "args": [
+            127,
+            -127
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00050501007f81000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        },
+        {
+          "method": "scroll",
+          "args": [
+            -127
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00050501000000818e"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        },
+        {
+          "method": "scroll",
+          "args": [
+            0
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00050501000000000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        },
+        {
+          "method": "scroll",
+          "args": [
+            127
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab000505010000007f8c"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "invalid_modes_do_not_change_state_absolute",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "absolute",
+      "steps": [
+        {
+          "method": "mouse_down",
+          "args": [
+            "left"
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00050501010000000e"
+            }
+          ],
+          "held_buttons_after": 1,
+          "error": null
+        },
+        {
+          "method": "click",
+          "args": [
+            "right",
+            1,
+            1
+          ],
+          "options": {
+            "button_mode": "bogus"
+          },
+          "events": [],
+          "held_buttons_after": 1,
+          "error": {
+            "type": "invalid_button_mode"
+          }
+        },
+        {
+          "method": "mouse_down",
+          "args": [
+            "right",
+            1,
+            1
+          ],
+          "options": {
+            "button_mode": "bogus"
+          },
+          "events": [],
+          "held_buttons_after": 1,
+          "error": {
+            "type": "invalid_button_mode"
+          }
+        },
+        {
+          "method": "mouse_up",
+          "args": [
+            "left",
+            1,
+            1
+          ],
+          "options": {
+            "button_mode": "bogus"
+          },
+          "events": [],
+          "held_buttons_after": 1,
+          "error": {
+            "type": "invalid_button_mode"
+          }
+        },
+        {
+          "method": "mouse_up",
+          "args": [
+            "left"
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00050501000000000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "click_positioned_relative_default_left",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "relative",
+      "steps": [
+        {
+          "method": "click",
+          "args": [
+            "left",
+            10,
+            20
+          ],
+          "options": {
+            "button_mode": null
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702000a001400002d"
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501010000000e"
+            },
+            {
+              "kind": "sleep",
+              "milliseconds": 10.0
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00040702000a001400002d"
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501000000000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "click_positioned_relative_default_right",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "relative",
+      "steps": [
+        {
+          "method": "click",
+          "args": [
+            "right",
+            10,
+            20
+          ],
+          "options": {
+            "button_mode": null
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702000a001400002d"
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501020000000f"
+            },
+            {
+              "kind": "sleep",
+              "milliseconds": 10.0
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00040702000a001400002d"
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501000000000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "click_positioned_relative_default_middle",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "relative",
+      "steps": [
+        {
+          "method": "click",
+          "args": [
+            "middle",
+            10,
+            20
+          ],
+          "options": {
+            "button_mode": null
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702000a001400002d"
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab000505010400000011"
+            },
+            {
+              "kind": "sleep",
+              "milliseconds": 10.0
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00040702000a001400002d"
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501000000000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "click_unpositioned_relative_default",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "relative",
+      "steps": [
+        {
+          "method": "click",
+          "args": [
+            "middle"
+          ],
+          "options": {
+            "button_mode": null
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab000505010400000011"
+            },
+            {
+              "kind": "sleep",
+              "milliseconds": 10.0
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501000000000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "down_up_positioned_relative_default",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "relative",
+      "steps": [
+        {
+          "method": "mouse_down",
+          "args": [
+            "right",
+            1,
+            2
+          ],
+          "options": {
+            "button_mode": null
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab0004070200010002000012"
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501020000000f"
+            }
+          ],
+          "held_buttons_after": 2,
+          "error": null
+        },
+        {
+          "method": "mouse_up",
+          "args": [
+            "right",
+            5,
+            6
+          ],
+          "options": {
+            "button_mode": null
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab000407020005000600001a"
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501000000000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "drag_relevant_relative_default",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "relative",
+      "steps": [
+        {
+          "method": "mouse_down",
+          "args": [
+            "left",
+            10,
+            20
+          ],
+          "options": {
+            "button_mode": null
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702000a001400002d"
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501010000000e"
+            }
+          ],
+          "held_buttons_after": 1,
+          "error": null
+        },
+        {
+          "method": "move_absolute",
+          "args": [
+            100,
+            200
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702006400c800003b"
+            }
+          ],
+          "held_buttons_after": 1,
+          "error": null
+        },
+        {
+          "method": "mouse_up",
+          "args": [
+            "left",
+            100,
+            200
+          ],
+          "options": {
+            "button_mode": null
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702006400c800003b"
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501000000000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "click_positioned_relative_same_override_left",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "relative",
+      "steps": [
+        {
+          "method": "click",
+          "args": [
+            "left",
+            10,
+            20
+          ],
+          "options": {
+            "button_mode": "relative"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702000a001400002d"
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501010000000e"
+            },
+            {
+              "kind": "sleep",
+              "milliseconds": 10.0
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00040702000a001400002d"
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501000000000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "click_positioned_relative_same_override_right",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "relative",
+      "steps": [
+        {
+          "method": "click",
+          "args": [
+            "right",
+            10,
+            20
+          ],
+          "options": {
+            "button_mode": "relative"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702000a001400002d"
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501020000000f"
+            },
+            {
+              "kind": "sleep",
+              "milliseconds": 10.0
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00040702000a001400002d"
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501000000000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "click_positioned_relative_same_override_middle",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "relative",
+      "steps": [
+        {
+          "method": "click",
+          "args": [
+            "middle",
+            10,
+            20
+          ],
+          "options": {
+            "button_mode": "relative"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702000a001400002d"
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab000505010400000011"
+            },
+            {
+              "kind": "sleep",
+              "milliseconds": 10.0
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00040702000a001400002d"
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501000000000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "click_unpositioned_relative_same_override",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "relative",
+      "steps": [
+        {
+          "method": "click",
+          "args": [
+            "middle"
+          ],
+          "options": {
+            "button_mode": "relative"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab000505010400000011"
+            },
+            {
+              "kind": "sleep",
+              "milliseconds": 10.0
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501000000000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "down_up_positioned_relative_same_override",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "relative",
+      "steps": [
+        {
+          "method": "mouse_down",
+          "args": [
+            "right",
+            1,
+            2
+          ],
+          "options": {
+            "button_mode": "relative"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab0004070200010002000012"
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501020000000f"
+            }
+          ],
+          "held_buttons_after": 2,
+          "error": null
+        },
+        {
+          "method": "mouse_up",
+          "args": [
+            "right",
+            5,
+            6
+          ],
+          "options": {
+            "button_mode": "relative"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab000407020005000600001a"
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501000000000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "drag_relevant_relative_same_override",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "relative",
+      "steps": [
+        {
+          "method": "mouse_down",
+          "args": [
+            "left",
+            10,
+            20
+          ],
+          "options": {
+            "button_mode": "relative"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702000a001400002d"
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501010000000e"
+            }
+          ],
+          "held_buttons_after": 1,
+          "error": null
+        },
+        {
+          "method": "move_absolute",
+          "args": [
+            100,
+            200
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702006400c800003b"
+            }
+          ],
+          "held_buttons_after": 1,
+          "error": null
+        },
+        {
+          "method": "mouse_up",
+          "args": [
+            "left",
+            100,
+            200
+          ],
+          "options": {
+            "button_mode": "relative"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702006400c800003b"
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501000000000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "click_positioned_relative_other_override_left",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "relative",
+      "steps": [
+        {
+          "method": "click",
+          "args": [
+            "left",
+            10,
+            20
+          ],
+          "options": {
+            "button_mode": "absolute"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702010a001400002e"
+            },
+            {
+              "kind": "sleep",
+              "milliseconds": 10.0
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00040702000a001400002d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "click_positioned_relative_other_override_right",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "relative",
+      "steps": [
+        {
+          "method": "click",
+          "args": [
+            "right",
+            10,
+            20
+          ],
+          "options": {
+            "button_mode": "absolute"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702020a001400002f"
+            },
+            {
+              "kind": "sleep",
+              "milliseconds": 10.0
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00040702000a001400002d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "click_positioned_relative_other_override_middle",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "relative",
+      "steps": [
+        {
+          "method": "click",
+          "args": [
+            "middle",
+            10,
+            20
+          ],
+          "options": {
+            "button_mode": "absolute"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702040a0014000031"
+            },
+            {
+              "kind": "sleep",
+              "milliseconds": 10.0
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00040702000a001400002d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "click_unpositioned_relative_other_override",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "relative",
+      "steps": [
+        {
+          "method": "click",
+          "args": [
+            "middle"
+          ],
+          "options": {
+            "button_mode": "absolute"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab000505010400000011"
+            },
+            {
+              "kind": "sleep",
+              "milliseconds": 10.0
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501000000000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "down_up_positioned_relative_other_override",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "relative",
+      "steps": [
+        {
+          "method": "mouse_down",
+          "args": [
+            "right",
+            1,
+            2
+          ],
+          "options": {
+            "button_mode": "absolute"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab0004070202010002000014"
+            }
+          ],
+          "held_buttons_after": 2,
+          "error": null
+        },
+        {
+          "method": "mouse_up",
+          "args": [
+            "right",
+            5,
+            6
+          ],
+          "options": {
+            "button_mode": "absolute"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab000407020005000600001a"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "drag_relevant_relative_other_override",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "relative",
+      "steps": [
+        {
+          "method": "mouse_down",
+          "args": [
+            "left",
+            10,
+            20
+          ],
+          "options": {
+            "button_mode": "absolute"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702010a001400002e"
+            }
+          ],
+          "held_buttons_after": 1,
+          "error": null
+        },
+        {
+          "method": "move_absolute",
+          "args": [
+            100,
+            200
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702016400c800003c"
+            }
+          ],
+          "held_buttons_after": 1,
+          "error": null
+        },
+        {
+          "method": "mouse_up",
+          "args": [
+            "left",
+            100,
+            200
+          ],
+          "options": {
+            "button_mode": "absolute"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702006400c800003b"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "multiple_held_buttons_relative",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "relative",
+      "steps": [
+        {
+          "method": "mouse_down",
+          "args": [
+            "left"
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00050501010000000e"
+            }
+          ],
+          "held_buttons_after": 1,
+          "error": null
+        },
+        {
+          "method": "mouse_down",
+          "args": [
+            "right"
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab000505010300000010"
+            }
+          ],
+          "held_buttons_after": 3,
+          "error": null
+        },
+        {
+          "method": "mouse_down",
+          "args": [
+            "middle"
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab000505010700000014"
+            }
+          ],
+          "held_buttons_after": 7,
+          "error": null
+        },
+        {
+          "method": "move_absolute",
+          "args": [
+            3000,
+            2000
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab0004070200b80bd00700a9"
+            }
+          ],
+          "held_buttons_after": 7,
+          "error": null
+        },
+        {
+          "method": "move_relative",
+          "args": [
+            -127,
+            127
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab0005050107817f0014"
+            }
+          ],
+          "held_buttons_after": 7,
+          "error": null
+        },
+        {
+          "method": "scroll",
+          "args": [
+            -3
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00050501070000fd11"
+            }
+          ],
+          "held_buttons_after": 7,
+          "error": null
+        },
+        {
+          "method": "mouse_up",
+          "args": [
+            "left"
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab000505010600000013"
+            }
+          ],
+          "held_buttons_after": 6,
+          "error": null
+        },
+        {
+          "method": "mouse_up",
+          "args": [
+            "right"
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab000505010400000011"
+            }
+          ],
+          "held_buttons_after": 4,
+          "error": null
+        },
+        {
+          "method": "mouse_up",
+          "args": [
+            "middle"
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00050501000000000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        },
+        {
+          "method": "scroll",
+          "args": [
+            3
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab000505010000000310"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "per_call_override_does_not_persist_relative",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "relative",
+      "steps": [
+        {
+          "method": "mouse_down",
+          "args": [
+            "left",
+            10,
+            20
+          ],
+          "options": {
+            "button_mode": "absolute"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702010a001400002e"
+            }
+          ],
+          "held_buttons_after": 1,
+          "error": null
+        },
+        {
+          "method": "mouse_up",
+          "args": [
+            "left",
+            10,
+            20
+          ],
+          "options": {
+            "button_mode": "absolute"
+          },
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702000a001400002d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        },
+        {
+          "method": "mouse_down",
+          "args": [
+            "right",
+            30,
+            40
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702001e0028000055"
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501020000000f"
+            }
+          ],
+          "held_buttons_after": 2,
+          "error": null
+        },
+        {
+          "method": "mouse_up",
+          "args": [
+            "right",
+            30,
+            40
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00040702001e0028000055"
+            },
+            {
+              "kind": "frame",
+              "hex": "57ab00050501000000000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "motion_and_scroll_boundaries_relative",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "relative",
+      "steps": [
+        {
+          "method": "move_relative",
+          "args": [
+            -127,
+            127
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab0005050100817f000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        },
+        {
+          "method": "move_relative",
+          "args": [
+            0,
+            0
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00050501000000000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        },
+        {
+          "method": "move_relative",
+          "args": [
+            127,
+            -127
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00050501007f81000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        },
+        {
+          "method": "scroll",
+          "args": [
+            -127
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00050501000000818e"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        },
+        {
+          "method": "scroll",
+          "args": [
+            0
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00050501000000000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        },
+        {
+          "method": "scroll",
+          "args": [
+            127
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab000505010000007f8c"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    },
+    {
+      "name": "invalid_modes_do_not_change_state_relative",
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "default_button_mode": "relative",
+      "steps": [
+        {
+          "method": "mouse_down",
+          "args": [
+            "left"
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00050501010000000e"
+            }
+          ],
+          "held_buttons_after": 1,
+          "error": null
+        },
+        {
+          "method": "click",
+          "args": [
+            "right",
+            1,
+            1
+          ],
+          "options": {
+            "button_mode": "bogus"
+          },
+          "events": [],
+          "held_buttons_after": 1,
+          "error": {
+            "type": "invalid_button_mode"
+          }
+        },
+        {
+          "method": "mouse_down",
+          "args": [
+            "right",
+            1,
+            1
+          ],
+          "options": {
+            "button_mode": "bogus"
+          },
+          "events": [],
+          "held_buttons_after": 1,
+          "error": {
+            "type": "invalid_button_mode"
+          }
+        },
+        {
+          "method": "mouse_up",
+          "args": [
+            "left",
+            1,
+            1
+          ],
+          "options": {
+            "button_mode": "bogus"
+          },
+          "events": [],
+          "held_buttons_after": 1,
+          "error": {
+            "type": "invalid_button_mode"
+          }
+        },
+        {
+          "method": "mouse_up",
+          "args": [
+            "left"
+          ],
+          "options": {},
+          "events": [
+            {
+              "kind": "frame",
+              "hex": "57ab00050501000000000d"
+            }
+          ],
+          "held_buttons_after": 0,
+          "error": null
+        }
+      ],
+      "held_buttons_after": 0
+    }
+  ]
+}

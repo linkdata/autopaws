@@ -1,0 +1,224 @@
+{
+  "formula": "round(pixel * 4095 / (screen_dimension - 1)); a dimension of 1 maps to 0; reject outside 0..dimension-1",
+  "cases": [
+    {
+      "screen_width": 1920,
+      "screen_height": 1080,
+      "x": 0,
+      "y": 0,
+      "hid": [
+        0,
+        0
+      ],
+      "rejects": false
+    },
+    {
+      "screen_width": 1920,
+      "screen_height": 1080,
+      "x": 1,
+      "y": 1,
+      "hid": [
+        2,
+        4
+      ],
+      "rejects": false
+    },
+    {
+      "screen_width": 1920,
+      "screen_height": 1080,
+      "x": 10,
+      "y": 20,
+      "hid": [
+        21,
+        76
+      ],
+      "rejects": false
+    },
+    {
+      "screen_width": 1920,
+      "screen_height": 1080,
+      "x": 959,
+      "y": 539,
+      "hid": [
+        2046,
+        2046
+      ],
+      "rejects": false
+    },
+    {
+      "screen_width": 1920,
+      "screen_height": 1080,
+      "x": 960,
+      "y": 540,
+      "hid": [
+        2049,
+        2049
+      ],
+      "rejects": false
+    },
+    {
+      "screen_width": 1920,
+      "screen_height": 1080,
+      "x": 1918,
+      "y": 1078,
+      "hid": [
+        4093,
+        4091
+      ],
+      "rejects": false
+    },
+    {
+      "screen_width": 1920,
+      "screen_height": 1080,
+      "x": 1919,
+      "y": 1079,
+      "hid": [
+        4095,
+        4095
+      ],
+      "rejects": false
+    },
+    {
+      "screen_width": 1920,
+      "screen_height": 1080,
+      "x": 1920,
+      "y": 1080,
+      "hid": null,
+      "rejects": true
+    },
+    {
+      "screen_width": 1920,
+      "screen_height": 1080,
+      "x": -1,
+      "y": -1,
+      "hid": null,
+      "rejects": true
+    },
+    {
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "x": 0,
+      "y": 0,
+      "hid": [
+        0,
+        0
+      ],
+      "rejects": false
+    },
+    {
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "x": 10,
+      "y": 20,
+      "hid": [
+        10,
+        20
+      ],
+      "rejects": false
+    },
+    {
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "x": 4095,
+      "y": 4095,
+      "hid": [
+        4095,
+        4095
+      ],
+      "rejects": false
+    },
+    {
+      "screen_width": 4096,
+      "screen_height": 4096,
+      "x": 4096,
+      "y": 4096,
+      "hid": null,
+      "rejects": true
+    },
+    {
+      "screen_width": 1,
+      "screen_height": 1,
+      "x": 0,
+      "y": 0,
+      "hid": [
+        0,
+        0
+      ],
+      "rejects": false
+    },
+    {
+      "screen_width": 1,
+      "screen_height": 1,
+      "x": 1,
+      "y": 0,
+      "hid": null,
+      "rejects": true
+    },
+    {
+      "screen_width": 1,
+      "screen_height": 1080,
+      "x": 0,
+      "y": 1079,
+      "hid": [
+        0,
+        4095
+      ],
+      "rejects": false
+    },
+    {
+      "screen_width": 2,
+      "screen_height": 2,
+      "x": 0,
+      "y": 0,
+      "hid": [
+        0,
+        0
+      ],
+      "rejects": false
+    },
+    {
+      "screen_width": 2,
+      "screen_height": 2,
+      "x": 1,
+      "y": 1,
+      "hid": [
+        4095,
+        4095
+      ],
+      "rejects": false
+    },
+    {
+      "screen_width": 3,
+      "screen_height": 3,
+      "x": 1,
+      "y": 1,
+      "hid": [
+        2048,
+        2048
+      ],
+      "rejects": false
+    },
+    {
+      "screen_width": 3,
+      "screen_height": 3,
+      "x": 2,
+      "y": 2,
+      "hid": [
+        4095,
+        4095
+      ],
+      "rejects": false
+    },
+    {
+      "screen_width": 8191,
+      "screen_height": 8191,
+      "x": 1,
+      "y": 1,
+      "hid": [
+        1,
+        1
+      ],
+      "rejects": false
+    }
+  ]
+}

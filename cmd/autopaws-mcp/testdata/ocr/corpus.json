@@ -1,0 +1,30 @@
+[
+  {
+    "name": "linux-console",
+    "jpeg": "linux-console.jpg",
+    "baseline_pgm": "linux-console.baseline.pgm",
+    "expected": "Autopaws Linux console\nBuild status: PASS\nVideo input: 1920 x 1080",
+    "baseline_text": "Autopaws Linux console\nBuild status: PASS\nVideo input: 1920 x 1080"
+  },
+  {
+    "name": "dark-terminal",
+    "jpeg": "dark-terminal.jpg",
+    "baseline_pgm": "dark-terminal.baseline.pgm",
+    "expected": "agent@linux:~$ printf hello\nhello autopaws\nFiles: README.md main.go",
+    "baseline_text": "agent@Linux:~$ printf hello\nhello autopaws\nFiles: README.md main.go"
+  },
+  {
+    "name": "light-terminal",
+    "jpeg": "light-terminal.jpg",
+    "baseline_pgm": "light-terminal.baseline.pgm",
+    "expected": "user@host:~$ uname\nLinux\nCapture stream ready",
+    "baseline_text": "user@host:~$ uname\nLinux\nCapture stream ready"
+  },
+  {
+    "name": "powershell-style",
+    "jpeg": "powershell-style.jpg",
+    "baseline_pgm": "powershell-style.baseline.pgm",
+    "expected": "PS C:\\Autopaws> Write-Output hello\nhello autopaws\nStatus: Ready",
+    "baseline_text": "PS C:\\Autopaws> Write-Output hello\nhello autopaws\nStatus: Ready"
+  }
+]
