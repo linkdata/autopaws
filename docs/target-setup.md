@@ -95,10 +95,8 @@ Relative deltas are unscaled HID counts, so acceleration can make them differ
 from screenshot pixels.
 
 Windows and Linux normally use the default relative button reports. On macOS,
-first call `mouse_move` to reach the click point or drag start, then test
-positioned `mouse_click` and `mouse_drag` with `button_mode: "absolute"`. Verify
-real clicks and sustained drag-and-drop in the target application. API success
-alone does not establish a maintained hold.
+first call `mouse_move` to reach the click point or drag start, then use
+positioned `mouse_click` and `mouse_drag` with `button_mode: "absolute"`.
 
 If an absolute destination is ignored after relative or physical movement,
 restart KVM with `-mouse-absolute-refresh` (YAML: `mouse-absolute-refresh: true`).
@@ -110,13 +108,12 @@ Refresh does not fix display geometry or adapter button compatibility.
 Some CH9329 firmware combines relative and absolute mice in one HID interface.
 On macOS, this layout can ignore relative button presses or release absolute
 holds when coordinates change, preventing sustained drags even when positioned
-absolute clicks work. Verify sustained drags as well as clicks.
+absolute clicks work.
 
 ### Optional adapter USB mode
 
 USB work mode 2 provides separate mouse interfaces on supporting firmware.
-Target compatibility varies; verify screenshot-coordinate clicks and held drags
-in each button mode you use.
+Target compatibility varies.
 
 1. Call API `get_adapter_usb_mode` and save the exact `raw_mode`. For example,
    `128` means hardware-pin-selected mode 0; restoring `0` would change the selection source.
@@ -124,7 +121,7 @@ in each button mode you use.
    preserves other settings, including serial communication protocol mode 0
    and baud rate (normally 9600). USB work mode and serial communication mode differ.
 3. After every setter attempt, reapply extended geometry if needed, capture a
-   fresh frame and check alignment, clicks and sustained holds. Restore the saved
+   fresh frame and check alignment and clicks. Restore the saved
    raw value through the same setter when needed.
 
 The [API methods](../api/PROTOCOL.md#adapter-usb-mode) require backend support

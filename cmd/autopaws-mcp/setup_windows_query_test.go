@@ -6,7 +6,7 @@ import (
 )
 
 func TestSetupWindowsQueryUsesPhysicalPixels(t *testing.T) {
-	guide := renderSetup(setupWindowsDisplays, true, true, "powershell")
+	guide := renderSetup(setupWindowsDisplays, true)
 	inputs := setupTextInputs(t, guide)
 	if len(inputs) != 1 || !inputs[0].Raw {
 		t.Fatalf("expected one raw physical display query: %+v", inputs)

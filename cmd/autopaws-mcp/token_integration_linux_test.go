@@ -50,7 +50,7 @@ func TestCommandTokenFileAgainstAuthenticatedAPI(t *testing.T) {
 		t.Run(map[string]string{"": "missing", "wrong": "wrong", "a+;å% secret": "correct"}[secret], func(t *testing.T) {
 			ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 			defer cancel()
-			args := []string{"-api", listener.Addr().String(), "-tesseract", filepath.Join(t.TempDir(), "absent-tesseract")}
+			args := []string{"-api", listener.Addr().String()}
 			path := filepath.Join(t.TempDir(), "token")
 			if secret != "" {
 				if err := os.WriteFile(path, []byte(" \n"+secret+"\n"), 0o600); err != nil {

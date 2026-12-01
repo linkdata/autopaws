@@ -102,16 +102,16 @@ func newServer(lifetime context.Context, options mcpOptions, caller apiCaller) *
 		instructions += " For setup waits, require condition_met and inspect the returned image; otherwise stop without replaying input."
 	}
 	server := mcp.NewServer(&mcp.Implementation{Name: "autopaws-mcp", Version: options.Version}, &mcp.ServerOptions{Logger: options.Logger, Instructions: instructions})
-	addTool(server, owner, "setup", "Start here: require capture primary/main or mirrored, confirm the target OS once, then follow its setup checklist. Guidance only; browser styling does not identify the OS.", true, owner.setupGuide(setupChecklist, "", ""))
-	addTool(server, owner, "setup_windows", "Confirmed Windows: verify terminal and keyboard, then call setup_windows_displays. Sends no target input.", false, owner.setupGuide(setupWindows, "relative", "powershell"))
-	addTool(server, owner, "setup_linux", "Confirmed Linux: verify terminal and keyboard, query session type, then follow its X11 or Wayland checklist. Sends no target input.", false, owner.setupGuide(setupLinux, "relative", "posix"))
-	addTool(server, owner, "setup_macos", "Confirmed macOS: verify terminal and keyboard, then call setup_macos_displays. Sends no target input.", false, owner.setupGuide(setupMacOS, "absolute", "posix"))
-	addTool(server, owner, "setup_windows_displays", "After Windows typing verification: collect display geometry, then call setup_pointer. Checklist only; no device calls or state changes.", true, owner.setupGuide(setupWindowsDisplays, "", ""))
-	addTool(server, owner, "setup_macos_displays", "After macOS typing verification: collect display geometry, then call setup_pointer. Checklist only; no device calls or state changes.", true, owner.setupGuide(setupMacOSDisplays, "", ""))
-	addTool(server, owner, "setup_linux_wayland", "After the Linux session query: choose the GNOME checklist or already-visible settings/user geometry, then continue forward. Checklist only; no device calls or state changes.", true, owner.setupGuide(setupLinuxWayland, "", ""))
+	addTool(server, owner, "setup", "Start here: require capture primary/main or mirrored, confirm the target OS once, then follow its setup checklist. Guidance only; browser styling does not identify the OS.", true, owner.setupGuide(setupChecklist, ""))
+	addTool(server, owner, "setup_windows", "Confirmed Windows: verify terminal and keyboard, then call setup_windows_displays. Sends no target input.", false, owner.setupGuide(setupWindows, "relative"))
+	addTool(server, owner, "setup_linux", "Confirmed Linux: verify terminal and keyboard, query session type, then follow its X11 or Wayland checklist. Sends no target input.", false, owner.setupGuide(setupLinux, "relative"))
+	addTool(server, owner, "setup_macos", "Confirmed macOS: verify terminal and keyboard, then call setup_macos_displays. Sends no target input.", false, owner.setupGuide(setupMacOS, "absolute"))
+	addTool(server, owner, "setup_windows_displays", "After Windows typing verification: collect display geometry, then call setup_pointer. Checklist only; no device calls or state changes.", true, owner.setupGuide(setupWindowsDisplays, ""))
+	addTool(server, owner, "setup_macos_displays", "After macOS typing verification: collect display geometry, then call setup_pointer. Checklist only; no device calls or state changes.", true, owner.setupGuide(setupMacOSDisplays, ""))
+	addTool(server, owner, "setup_linux_wayland", "After the Linux session query: choose the GNOME checklist or already-visible settings/user geometry, then continue forward. Checklist only; no device calls or state changes.", true, owner.setupGuide(setupLinuxWayland, ""))
 	addTool(server, owner, "setup_linux_gnome_wayland", "With a current screenshot and verified GNOME terminal: check native pixels and collect geometry, then call setup_pointer. Guidance only; sends no input.", true, owner.setupLinuxGNOMEGuide)
-	addTool(server, owner, "setup_linux_x11", "Confirmed X11 with verified typing: collect xrandr geometry, then call setup_pointer. Checklist only; no device calls or state changes.", true, owner.setupGuide(setupLinuxX11, "", ""))
-	addTool(server, owner, "setup_pointer", "Final checklist: apply only necessary geometry changes and verify two cursor positions before click/drag tests and application work. Guidance only; no device calls or state changes.", true, owner.setupGuide(setupPointer, "", ""))
+	addTool(server, owner, "setup_linux_x11", "Confirmed X11 with verified typing: collect xrandr geometry, then call setup_pointer. Checklist only; no device calls or state changes.", true, owner.setupGuide(setupLinuxX11, ""))
+	addTool(server, owner, "setup_pointer", "Final checklist: apply only necessary geometry changes and verify two cursor positions before a click test and application work. Guidance only; no device calls or state changes.", true, owner.setupGuide(setupPointer, ""))
 	addTool(server, owner, "type_text", "Type text on the target keyboard. The entire text is validated against the configured autopaws keyboard map before input. By default {enter} and {ctrl+c} are key tags; raw types braces literally.", false, owner.typeText)
 	addTool(server, owner, "send_key", "Press and release one named key or 0x-prefixed HID keycode, with optional ctrl, shift, alt or super modifiers.", false, owner.sendKey)
 	addTool(server, owner, "send_key_sequence", "Send one atomic keyboard sequence of at most 4096 steps. The complete sequence is validated first. Step delays default to 100 ms and may be 0 through 60000 ms.", false, owner.sendKeySequence)
@@ -129,11 +129,6 @@ func newServer(lifetime context.Context, options mcpOptions, caller apiCaller) *
 	addTool(server, owner, "set_capture_device", "Select a capture device by path. Every attempt invalidates this session's screenshot coordinates, including failed attempts; capture_screen again before absolute mouse input.", false, owner.setCaptureDevice)
 	addTool(server, owner, "set_capture_resolution", "Set a positive capture width and height. Every attempt invalidates this session's screenshot coordinates, including failed attempts; capture_screen again before absolute mouse input.", false, owner.setCaptureResolution)
 	addTool(server, owner, "set_keyboard_layout", "Select the autopaws text map used by subsequent keyboard actions without restarting or reconnecting. Use list_keyboard_layouts to discover names. This runtime setting does not change the target OS input source or screenshot coordinates; restart restores the configured startup layout. Selecting the same name reloads its file. Use sequential requests through one MCP connection.", false, owner.setKeyboardLayout)
-	if options.TesseractPath != "" {
-		addTool(server, owner, "get_screen_text", "Read text with local Tesseract from a required region in screenshot pixels. Choose the text area, not the whole desktop. Language defaults to eng; combinations such as eng+swe need matching traineddata. Does not establish screenshot coordinates for mouse actions.", true, owner.getScreenText)
-		addTool(server, owner, "calibrate_keyboard", "Match a built-in keyboard map with two exact Tesseract eng probes. Run this call by itself. Requires a visible, focused empty terminal prompt in the screen's top half. Finds the changed input area automatically; no bounding box needed. Clears with End then Ctrl+Home (PowerShell) or Ctrl+U (POSIX), verifies clearing, never presses Enter; restores the original map on failure. Custom maps require manual verification. Does not detect the target OS.", false, owner.calibrateKeyboard)
-		addTool(server, owner, "execute_and_read", "Type command plus Enter, wait, then OCR its output in a required screenshot-pixel region. Verify terminal focus and keyboard mapping first. Wait defaults to 1 second (0 through 60); a fresh frame does not prove completion. Language defaults to eng; other languages need traineddata. Does not establish screenshot coordinates.", false, owner.executeAndRead)
-	}
 	return server
 }
 
@@ -170,7 +165,7 @@ func addTool[In any](server *mcp.Server, owner *toolServer, name, description st
 				return nil, nil, err
 			}
 		}
-		if inputTool || name == "execute_and_read" || name == "set_keyboard_layout" {
+		if inputTool || name == "set_keyboard_layout" {
 			state := owner.state(request.Session)
 			unlock, err := state.lockAction(ctx)
 			if err != nil {

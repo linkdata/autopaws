@@ -13,7 +13,6 @@ type MCP struct {
 	Token             string
 	TokenFile         string
 	CaptureLog        string
-	Tesseract         string
 	VisionAPI         string
 	VisionModel       string
 	VisionTokenFile   string
@@ -70,7 +69,6 @@ func mcpFlags(cfg *MCP, path *string, output io.Writer) (settings *flag.FlagSet)
 	settings.StringVar(&cfg.API, "api", cfg.API, "KVM API host:port (numeric port 1..65535)")
 	settings.StringVar(&cfg.CaptureLog, "capture-log", cfg.CaptureLog, "Save unchanged screenshot images in DIR; empty disables logging")
 	settings.StringVar(&cfg.TokenFile, "token-file", cfg.TokenFile, "Shared-secret UTF-8 file for the KVM API; alternative to YAML token")
-	settings.StringVar(&cfg.Tesseract, "tesseract", cfg.Tesseract, "Tesseract executable; empty searches PATH and Windows install directories")
 	settings.StringVar(&cfg.VisionAPI, "vision-api", cfg.VisionAPI, "OpenAI-compatible base URL or chat/completions endpoint for wait_for; empty disables vision")
 	settings.StringVar(&cfg.VisionModel, "vision-model", cfg.VisionModel, "Vision model name for wait_for")
 	settings.StringVar(&cfg.VisionTokenFile, "vision-token-file", cfg.VisionTokenFile, "Bearer-token UTF-8 file for the vision endpoint; empty sends no Authorization header")

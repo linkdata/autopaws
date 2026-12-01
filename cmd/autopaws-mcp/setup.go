@@ -26,16 +26,20 @@ const setupChecklist = `- [ ] capture_screen({})
 const setupLauncherRecovery = `- [ ] Wrong launcher text: capture_screen({}) once. Still wrong: send_key({"key":"escape"}); stop and ask the user to open/focus an idle terminal on capture.
 `
 
-const setupKeyboardCheck = "@keyboard_check@\n"
+const setupKeyboardProbe = "aA qQ yY zZ & ? #"
 
-const setupKeyboardAutomatic = `- [ ] Input row must be in the screen's top half; otherwise stop and ask user to move terminal.
-- [ ] calibrate_keyboard({"terminal":"@terminal@"}) by itself.
-- [ ] Require status matched. Otherwise stop; ask user with reason; no further input.
+const setupKeyboardCheck = `- [ ] list_keyboard_layouts({}); prefer known host layout, otherwise the configured map as a guess. set_keyboard_layout({"layout":"NAME"}).
+- [ ] @probe@ Visually compare every character exactly.
 `
 
-const setupKeyboardManual = `- [ ] list_keyboard_layouts({}); ask the user for the active layout; set_keyboard_layout({"layout":"NAME"}).
-- [ ] @probe@ Ask the user to confirm an exact match and clear the line. No Enter or commands until confirmed. Otherwise stop and ask.
+const setupKeyboardVerified = `- [ ] Match and empty: continue; otherwise stop and ask user for help. No other candidates or Enter/commands before verification.
 `
+
+const setupKeyboardPowerShell = setupKeyboardCheck + `- [ ] @clear_powershell@ Verify empty input.
+` + setupKeyboardVerified
+
+const setupKeyboardPOSIX = setupKeyboardCheck + `- [ ] @clear_posix@ Verify empty input.
+` + setupKeyboardVerified
 
 const setupPager = `- [ ] More pages: send_key({"key":"space"}); capture_screen({}). Exit any active pager before next command: send_key({"key":"q"}).
 `
@@ -43,17 +47,17 @@ const setupPager = `- [ ] More pages: send_key({"key":"space"}); capture_screen(
 const setupWindows = setupInputRules + `- [ ] No visible idle PowerShell: @win_run@ Confirm Run focus.
 - [ ] If launching: @win_name@ Exact name only: @launch_terminal@
 ` + setupLauncherRecovery + `- [ ] Require visible, focused idle prompt and empty input on capture. Otherwise stop; ask user to open/move/focus terminal.
-` + setupKeyboardCheck + `- [ ] Then setup_windows_displays({}).`
+` + setupKeyboardPowerShell + `- [ ] Then setup_windows_displays({}).`
 
 const setupMacOS = setupInputRules + `- [ ] No visible idle Terminal: @mac_spotlight@ Confirm Spotlight focus.
 - [ ] If launching: @terminal_name@ Exact name only: @launch_terminal@
 ` + setupLauncherRecovery + `- [ ] Require visible, focused idle prompt and empty input on capture. Otherwise stop; ask user to open/move/focus terminal.
-` + setupKeyboardCheck + `- [ ] Then setup_macos_displays({}).`
+` + setupKeyboardPOSIX + `- [ ] Then setup_macos_displays({}).`
 
 const setupLinux = setupInputRules + `- [ ] Keep visible idle terminal. Otherwise, if Ctrl+Alt+T is a known terminal shortcut: @linux_shortcut@
 - [ ] If launching without a known shortcut, on GNOME: @gnome_search@ @terminal_name@ Exact name only: @launch_terminal@
 ` + setupLauncherRecovery + `- [ ] Require visible, focused idle prompt and empty input on capture. Otherwise stop; ask user to open/move/focus terminal.
-` + setupKeyboardCheck + `- [ ] type_text({"text":"printf '%s\\n' \"$XDG_SESSION_TYPE\" \"$XDG_CURRENT_DESKTOP\"","raw":true})
+` + setupKeyboardPOSIX + `- [ ] type_text({"text":"printf '%s\\n' \"$XDG_SESSION_TYPE\" \"$XDG_CURRENT_DESKTOP\"","raw":true})
 - [ ] @query_enter@
 - [ ] wayland: setup_linux_wayland({}); x11: setup_linux_x11({}). Other result: stop and ask. Do not run both branches.`
 
@@ -91,27 +95,19 @@ const setupPointer = `- [ ] capture_screen({}). Obtain physical output pixels PW
 - [ ] capture_screen({}). Choose two image points X1,Y1 and X2,Y2 far apart in both X and Y; no desktop offsets.
 - [ ] @move1@ Verify actual cursor at X1,Y1; otherwise stop.
 - [ ] @move2@ Verify actual cursor at X2,Y2; otherwise stop. No clicks until both match.
-- [ ] Choose harmless click CX,CY and drag DX1,DY1 to DX2,DY2.
+- [ ] Choose harmless click CX,CY with a visible result.
 - [ ] macOS first: @preclick@
 - [ ] mouse_click({"x":CX,"y":CY}); capture_screen({}). Verify the click.
-- [ ] macOS first: @predrag@
-- [ ] mouse_drag({"start_x":DX1,"start_y":DY1,"end_x":DX2,"end_y":DY2}); capture_screen({}). Verify sustained hold/drag.
 - [ ] On failure, stop. Incorrect geometry: ask user to make capture primary/main at upper-left with the highest supported native capture resolution, or mirror.
 - [ ] Correct geometry but ignored absolute destinations: ask for KVM restart with -mouse-absolute-refresh.
 - [ ] All checks passed: begin the user's task.`
 
-func renderSetup(checklist string, vision, automaticKeyboard bool, terminal string) string {
+func renderSetup(checklist string, vision bool) string {
 	waitRule := ""
 	if vision {
 		waitRule = " wait_for: require condition_met; otherwise stop without replaying input."
 	}
 	checklist = strings.ReplaceAll(setupRunRules+checklist, "@wait_rule@", waitRule)
-	keyboard := setupKeyboardManual
-	if automaticKeyboard {
-		keyboard = setupKeyboardAutomatic
-	}
-	checklist = strings.ReplaceAll(checklist, "@keyboard_check@", keyboard)
-	checklist = strings.ReplaceAll(checklist, "@terminal@", terminal)
 	observed := map[string]struct{ call, condition string }{
 		"@win_run@":             {`send_key({"key":"r","modifiers":["super"]})`, "The Run dialog is visible and focused."},
 		"@win_name@":            {`type_text({"text":"powershell","raw":true})`, "Typed text is visible in the launcher input."},
@@ -120,18 +116,19 @@ func renderSetup(checklist string, vision, automaticKeyboard bool, terminal stri
 		"@launch_terminal@":     {`send_key({"key":"enter"})`, "A focused terminal with an idle prompt is visible on this screen."},
 		"@linux_shortcut@":      {`send_key({"key":"t","modifiers":["ctrl","alt"]})`, "A focused terminal with an idle prompt is visible on this screen."},
 		"@gnome_search@":        {`send_key({"key":"0x00","modifiers":["super"]})`, "GNOME search is visible and focused."},
-		"@probe@":               {`type_text({"text":"aAqQyYzZ09 \"'","raw":true})`, "The typed keyboard-test line is visible at the terminal prompt."},
+		"@probe@":               {`type_text({"text":"` + setupKeyboardProbe + `","raw":true})`, "The keyboard test text is visible."},
+		"@clear_powershell@":    {`send_key({"key":"home","modifiers":["ctrl"]})`, "The terminal input row is empty."},
+		"@clear_posix@":         {`send_key({"key":"0x18","modifiers":["ctrl"]})`, "The terminal input row is empty."},
 		"@query_enter@":         {`send_key({"key":"enter"})`, "Command output is visible below the command line."},
 		"@windows_query_enter@": {`send_key({"key":"enter"})`, "A physical display table (Primary, X, Y, Width, Height) is visible at the top of the terminal."},
 		"@gnome_query_enter@":   {`send_key({"key":"enter"})`, "A set_mouse_mapping call is visible near the top of the terminal."},
 		"@move1@":               {`mouse_move({"x":X1,"y":Y1})`, "The mouse cursor is visible on the captured screen."},
 		"@move2@":               {`mouse_move({"x":X2,"y":Y2})`, "The mouse cursor is visible on the captured screen."},
 		"@preclick@":            {`mouse_move({"x":CX,"y":CY})`, "The mouse cursor is visible on the captured screen."},
-		"@predrag@":             {`mouse_move({"x":DX1,"y":DY1})`, "The mouse cursor is visible on the captured screen."},
 	}
 	for marker, action := range observed {
 		call := action.call
-		pointer := marker == "@move1@" || marker == "@move2@" || marker == "@preclick@" || marker == "@predrag@"
+		pointer := marker == "@move1@" || marker == "@move2@" || marker == "@preclick@"
 		if vision && !pointer {
 			condition, _ := json.Marshal(action.condition)
 			call = strings.TrimSuffix(call, "})") + `,"wait_for":` + string(condition) + "})"
@@ -151,8 +148,8 @@ func renderSetup(checklist string, vision, automaticKeyboard bool, terminal stri
 	return strings.Join(lines, "\n")
 }
 
-func (owner *toolServer) setupGuide(checklist, mode, terminal string) func(context.Context, *mcp.CallToolRequest, struct{}) (*mcp.CallToolResult, error) {
-	checklist = renderSetup(checklist, owner.options.Vision != nil, owner.options.TesseractPath != "", terminal)
+func (owner *toolServer) setupGuide(checklist, mode string) func(context.Context, *mcp.CallToolRequest, struct{}) (*mcp.CallToolResult, error) {
+	checklist = renderSetup(checklist, owner.options.Vision != nil)
 	return func(_ context.Context, request *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, error) {
 		if mode != "" {
 			state := owner.state(request.Session)
@@ -173,5 +170,5 @@ func (owner *toolServer) setupLinuxGNOMEGuide(_ context.Context, request *mcp.Ca
 		"@capture_width@", strconv.Itoa(dimensions.width),
 		"@capture_height@", strconv.Itoa(dimensions.height),
 	).Replace(setupLinuxGNOMEWayland)
-	return textResult(renderSetup(checklist, owner.options.Vision != nil, owner.options.TesseractPath != "", "")), nil
+	return textResult(renderSetup(checklist, owner.options.Vision != nil)), nil
 }

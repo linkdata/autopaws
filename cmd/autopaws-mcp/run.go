@@ -24,7 +24,6 @@ type mcpOptions struct {
 	CaptureLogDir string
 	Version       string
 	Logger        *slog.Logger
-	TesseractPath string
 	Vision        *visionClient
 }
 
@@ -57,10 +56,6 @@ func run(ctx context.Context, args []string, transport mcp.Transport, stdout, st
 		return 1
 	}
 	options.Logger = slog.New(slog.NewTextHandler(stderr, nil))
-	options.TesseractPath, err = resolveTesseract(cfg.Tesseract)
-	if err != nil {
-		options.Logger.Warn("OCR tools disabled: Tesseract unavailable", "error", err)
-	}
 	vision := visionConfig{API: cfg.VisionAPI, Model: cfg.VisionModel, MaxWidth: cfg.VisionMaxWidth, RequestJSON: cfg.VisionRequestJSON}
 	vision.Token, err = token.ReadFile(cfg.VisionTokenFile)
 	if err != nil {

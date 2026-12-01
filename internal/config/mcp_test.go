@@ -23,7 +23,6 @@ serial-device: /dev/test
 target-layout: us104
 autocrop: true
 capture-log: captures
-tesseract: /test/tesseract
 vision-api: http://localhost:11434/v1
 vision-model: test-model
 vision-token-file: vision.token
@@ -31,7 +30,7 @@ vision-max-width: 1280
 vision-request-json: '{"reasoning_effort":"none"}'
 `)
 	want = MCP{
-		API: "localhost:1234", TokenFile: "api.token", CaptureLog: "captures", Tesseract: "/test/tesseract",
+		API: "localhost:1234", TokenFile: "api.token", CaptureLog: "captures",
 		VisionAPI: "http://localhost:11434/v1", VisionModel: "test-model", VisionTokenFile: "vision.token",
 		VisionMaxWidth: 1280, VisionRequestJSON: `{"reasoning_effort":"none"}`,
 	}
@@ -43,7 +42,7 @@ vision-request-json: '{"reasoning_effort":"none"}'
 		t.Fatalf("KVM shared YAML = %+v, %v", kvm, err)
 	}
 	if got, err = ParseMCP([]string{
-		"-config", path, "-api", "127.0.0.1:5678", "-token-file=", "-capture-log=", "-tesseract=",
+		"-config", path, "-api", "127.0.0.1:5678", "-token-file=", "-capture-log=",
 		"-vision-api=", "-vision-model=", "-vision-token-file=", "-vision-max-width=0", "-vision-request-json=",
 	}); err != nil || got != (MCP{API: "127.0.0.1:5678"}) {
 		t.Fatalf("MCP explicit empty/zero overrides = %+v, %v", got, err)
@@ -93,7 +92,7 @@ func TestMCPUsageAndNoAutomaticFiles(t *testing.T) {
 	}
 	var usage bytes.Buffer
 	WriteMCPUsage(&usage)
-	for _, setting := range []string{"config", "api", "token-file", "capture-log", "tesseract", "vision-api", "vision-model", "vision-token-file", "vision-max-width", "vision-request-json"} {
+	for _, setting := range []string{"config", "api", "token-file", "capture-log", "vision-api", "vision-model", "vision-token-file", "vision-max-width", "vision-request-json"} {
 		if !strings.Contains(usage.String(), "-"+setting) {
 			t.Errorf("MCP usage omitted %s", setting)
 		}

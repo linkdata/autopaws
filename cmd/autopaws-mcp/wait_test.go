@@ -85,7 +85,7 @@ func waitAssertFrame(t *testing.T, report observationResult, returned []byte, fr
 
 func TestWaitToolSchemasFollowVisionConfiguration(t *testing.T) {
 	for _, configured := range []bool{false, true, false} {
-		options := mcpOptions{TesseractPath: "resolved-at-startup"}
+		options := mcpOptions{}
 		if configured {
 			options.Vision = &visionClient{}
 		}

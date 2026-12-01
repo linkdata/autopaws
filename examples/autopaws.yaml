@@ -46,7 +46,6 @@ debug-keys: false
 
 # MCP-only settings. Empty capture-log disables screenshot logging.
 capture-log: ""
-tesseract: ""
 # Configure both vision-api and vision-model to enable wait_for.
 vision-api: ""
 vision-model: ""
