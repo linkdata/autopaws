@@ -47,7 +47,6 @@ With no `-config`, MCP uses defaults and explicit flags only.
 | `-api host:port` | `127.0.0.1:9329` | KVM JSON Lines address, port 1–65535 |
 | `-capture-log DIR` | off | Save unchanged JPEG screenshots; no retention limit |
 | `-token-file PATH` | off | Read the API secret from a UTF-8 file |
-| `-tesseract PATH` | automatic | Optional OCR engine; an invalid explicit path disables OCR |
 | `-vision-api URL` | off | OpenAI-compatible base URL or full `chat/completions` endpoint for `wait_for` |
 | `-vision-model NAME` | off | Model used to evaluate visual conditions; configure with `-vision-api` |
 | `-vision-token-file PATH` | off | UTF-8 bearer-token file for the vision endpoint; separate from the KVM token |
@@ -69,7 +68,6 @@ vision is enabled.
 | `mouse_move`, `mouse_click`, `mouse_drag`, `mouse_scroll` | Pointer actions |
 | `get_mouse_mapping`, `set_mouse_mapping`, `reset_mouse_mapping` | Shared display geometry; configure before work when needed |
 | `capture_screen` | Fresh JPEG image and native dimensions |
-| `get_screen_text`, `execute_and_read`, `calibrate_keyboard` | Optional Tesseract OCR for screen text, command output and keyboard-map calibration |
 | `get_device_info`, `list_capture_devices`, `set_capture_device`, `set_capture_resolution` | Device information and capture settings |
 
 Text typing uses the KVM's `typing-delay-ms` setting; see
@@ -112,12 +110,11 @@ to parent checklists. OS checklists open a terminal only when needed, then
 confirm it is on the captured display, visible, focused and at an empty prompt
 before typing any probe or command. If it opens elsewhere, stop and ask the user
 to move it.
-With Tesseract available, call `calibrate_keyboard` with the empty input row
-visible in the top half of the screen. Run the call by itself. It finds the changed input area itself;
-the LLM supplies no bounding box.
-Without it, ask the user for the active layout, type `aAqQyYzZ09 "'` and require
-the user to confirm an exact match and clear it before any Enter. Wrong
-launcher text stops the flow for the user to open/focus a terminal.
+Start with the known host keyboard layout, or the configured map as a guess.
+Select it and type one `aAqQyYzZ09 "'` probe without Enter. Visually verify an
+exact match, clear the line with the checklist's keys, and verify an empty prompt.
+Ask the user if the text or clearing is uncertain; otherwise continue.
+Wrong launcher text stops the flow for the user to open/focus a terminal.
 Display checklists inspect the target before comparing autopaws configuration.
 `setup_pointer` requires a verified native-pixel match, using target queries or
 output pixels from settings or the user. For verified mirroring with known
@@ -166,62 +163,6 @@ target's active input layout. Custom YAML names override built-ins; selecting
 the same name reloads its file. Invalid selections keep the working map.
 Restarting restores the startup layout. See
 [layout selection](CREATING_LAYOUTS.md#changing-the-active-layout).
-
-## OCR
-
-OCR requires Tesseract, discovered at startup through
-`-tesseract`, `PATH`, or Windows `ProgramFiles`/`ProgramFiles(x86)` installations.
-Tesseract and vision are independently optional. Restart MCP after installing
-Tesseract. Each Tesseract execution has a 15-second timeout. OCR does not set
-screenshot coordinates. `execute_and_read` types a raw command
-plus Enter, waits `wait_seconds` (default 1, range 0–60), then captures OCR output; the wait
-does not establish command completion. Capture logs contain complete screenshots.
-
-`calibrate_keyboard({"terminal":"posix"})` requires a visible, focused terminal
-at an empty prompt in the screen's top half, ASCII input mode and readable text.
-Use `terminal:"powershell"` for Windows PowerShell; `posix` for bash/zsh.
-The server compares before/after images of the top half to find the changed
-input line, then freezes that area for exact OCR and clear verification.
-The LLM does not select coordinates. Ambiguous changes stop calibration.
-
-Only built-in source maps are eligible; custom or overridden maps require
-manual verification. The tool tries the current built-in map followed by other
-built-ins, without Enter. Each candidate uses distinguishing characters needing
-no Alt modifier or dead-key positions: letters/digits for German/French,
-`@` for US/UK, and `:` for Japanese/Swedish. A match requires two fresh nonce
-probes with exact text between `x` markers in Tesseract `eng` PSM 7 results;
-text outside the markers is ignored. The OCR language is independent of the
-target keyboard layout. Trailing spaces separate the cursor. Only a confidently isolated cursor rectangle is replaced
-with the stored background in the private OCR copy; probe glyphs and original
-captures remain unchanged. It clears with End then Ctrl+Home for PowerShell,
-or End then Ctrl+U for POSIX, and verifies the row against its baseline using
-PSM 6 before further input or success. There is no initial clear or Backspace.
-Unreadable or failed checks attempt cleanup and restore the original map;
-the result reports when clearing could not be verified. Without Tesseract,
-setup requires user verification.
-
-`get_screen_text` and `execute_and_read` accept `language`, defaulting to English
-(`eng`) when omitted or empty. Use combinations such as `eng+swe` for English
-and Swedish. The matching
-Tesseract traineddata must be installed on the MCP host; missing models produce
-an OCR error and are not installed automatically. This setting is independent of
-the HID keyboard layout and target OS input source.
-
-These two screen-text tools require `region: {x, y, width, height}`
-in original captured screenshot pixels with a top-left origin. Choose the rectangle from
-`capture_screen` and add padding around the text. For example, call
-`get_screen_text` with:
-
-```json
-{"language": "eng+swe", "region": {"x": 100, "y": 180, "width": 300, "height": 80}}
-```
-
-Each call captures a fresh full frame, then crops before 2× OCR
-preprocessing. Missing or null regions are rejected before capture or input.
-Positions must be nonnegative and sizes positive. Invalid geometry, malformed language names and empty `+`
-components are rejected before `execute_and_read` types. The rectangle must fit
-the fresh capture; bounds and missing-model errors can occur after command input.
-Results remain plain text and do not set mouse coordinates.
 
 ## Input with a visual condition
 

@@ -22,7 +22,6 @@ func TestSetupChecklistsFormForwardFlow(t *testing.T) {
 func setupTestOptions() map[string]mcpOptions {
 	return map[string]mcpOptions{
 		"default": {}, "vision": {Vision: &visionClient{}},
-		"ocr": {TesseractPath: "resolved-at-startup"}, "ocr_vision": {TesseractPath: "resolved-at-startup", Vision: &visionClient{}},
 	}
 }
 
@@ -52,18 +51,6 @@ func checkSetupFlow(t *testing.T, options mcpOptions) {
 	}
 	if options.Vision != nil && (!strings.Contains(instructions, "require condition_met") || !strings.Contains(instructions, "inspect the returned image") || !strings.Contains(instructions, "stop without replaying input")) {
 		t.Error("Vision setup must check the condition and image without replaying input on failure")
-	}
-	tools, err := session.client.ListTools(sdkContext(t), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	automatic := options.TesseractPath != ""
-	hasCalibration := false
-	for _, tool := range tools.Tools {
-		hasCalibration = hasCalibration || tool.Name == "calibrate_keyboard"
-	}
-	if hasCalibration != automatic {
-		t.Errorf("calibrate_keyboard availability=%t, want %t", hasCalibration, automatic)
 	}
 	texts := make(map[string]string)
 	checklistLine := regexp.MustCompile(`(?m)^([0-9]+)\. `)
@@ -168,16 +155,6 @@ func checkSetupFlow(t *testing.T, options mcpOptions) {
 	for _, name := range []string{"setup_windows", "setup_linux", "setup_macos"} {
 		text := texts[name]
 		check := strings.Index(text, "aAqQyYzZ09")
-		if automatic {
-			terminal := "posix"
-			if name == "setup_windows" {
-				terminal = "powershell"
-			}
-			if !strings.Contains(text, `calibrate_keyboard({"terminal":"`+terminal+`"}) by itself.`) {
-				t.Errorf("%s must run calibration alone with the terminal's clearing keys", name)
-			}
-			check = strings.Index(text, "calibrate_keyboard(")
-		}
 		if check < 0 {
 			t.Fatalf("%s is missing its keyboard verification step", name)
 		}
@@ -190,26 +167,33 @@ func checkSetupFlow(t *testing.T, options mcpOptions) {
 			t.Errorf("%s must ask for a visible terminal when launcher typing is wrong", name)
 		}
 		inputs := setupTextInputs(t, text)
-		verified := strings.Index(text, "Require status matched")
-		if automatic {
-			if verified <= check || !strings.Contains(text, "Otherwise stop; ask user with reason; no further input.") || strings.Contains(text, "aAqQyYzZ09") || strings.Contains(text, "set_keyboard_layout(") || strings.Contains(text, `"key":"c","modifiers":["ctrl"]`) || strings.Contains(text, `"key":"l","modifiers":["ctrl"]`) {
-				t.Errorf("%s must use the calibrator result without extra map guesses or probes", name)
+		verified := strings.Index(text, "No other candidates or Enter/commands before verification")
+		clearCall := `send_key({"key":"0x18","modifiers":["ctrl"]`
+		if name == "setup_windows" {
+			clearCall = `send_key({"key":"home","modifiers":["ctrl"]`
+		}
+		clear := strings.Index(text, clearCall)
+		if clear <= check || verified <= clear || !strings.Contains(text[clear:verified], "Verify empty input") {
+			t.Errorf("%s must clear the one probe with its terminal shortcut and verify empty input before commands", name)
+		}
+		if options.Vision == nil && !strings.Contains(text[clear:verified], "capture_screen({})") || options.Vision != nil && !strings.Contains(text[clear:verified], `"wait_for":"The terminal input row is empty."`) {
+			t.Errorf("%s must observe the cleared terminal input", name)
+		}
+		probes := 0
+		for _, input := range inputs {
+			if strings.HasPrefix(input.Text, "aAqQyYzZ09") {
+				probes++
 			}
-		} else {
-			verified = strings.Index(text, "No Enter or commands until confirmed")
-			after := text[check:]
-			capture := strings.Index(after, "capture_screen")
-			clear := strings.Index(after, "clear the line")
-			probeWait := false
-			for _, input := range inputs {
-				probeWait = probeWait || strings.HasPrefix(input.Text, "aAqQyYzZ09") && input.WaitFor != ""
-			}
-			if clear < 0 || verified <= check+clear || (options.Vision == nil && (capture < 0 || clear <= capture)) || (options.Vision != nil && !probeWait) {
-				t.Errorf("%s must obtain user verification of the observed manual probe before commands", name)
-			}
-			if strings.Contains(text, "calibrate_keyboard(") || !strings.Contains(text, "ask the user for the active layout") {
-				t.Errorf("%s must request the user's layout when Tesseract is unavailable", name)
-			}
+		}
+		if probes != 1 || strings.Count(text, clearCall) != 1 {
+			t.Errorf("%s must type and clear exactly one diagnostic probe", name)
+		}
+		list, candidate := strings.Index(text, "list_keyboard_layouts({})"), strings.Index(text, `set_keyboard_layout({"layout":"NAME"})`)
+		if list < 0 || candidate <= list || candidate >= check || !strings.Contains(text[list:candidate], "prefer known host layout, otherwise the configured map as a guess") {
+			t.Errorf("%s must choose the known host layout or explicitly treat the current map as a guess", name)
+		}
+		if !strings.Contains(text[check:clear], "Visually compare every character exactly") || !strings.Contains(text[clear:verified], "otherwise stop and ask user for help") || strings.Contains(text, "Ask the user to confirm") {
+			t.Errorf("%s must let an exact visual match continue and ask the user only on failure", name)
 		}
 		for _, input := range inputs {
 			if input.isQuery() && input.at <= verified {

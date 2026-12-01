@@ -9,7 +9,7 @@ audio, plus a JSON Lines API and an MCP server for automation. The target needs
 no installed software.
 
 - `autopaws-kvm` runs on the host connected to the hardware and serves the API and viewer.
-- `autopaws-mcp` connects MCP clients to the daemon over TCP, with optional Tesseract OCR and visual waits through a configured vision service.
+- `autopaws-mcp` connects MCP clients to the daemon over TCP, with optional visual waits through a configured vision service.
 
 Hosts: Linux, macOS and Windows 11 on amd64 or arm64.
 
@@ -106,7 +106,7 @@ six supported platforms and release checks.
 - [Configuration](docs/configuration.md): flags, defaults and shared YAML settings.
 - [Target setup](docs/target-setup.md): display geometry, pointer alignment and adapter compatibility.
 - [Browser and capture](docs/browser.md): viewer controls, cropping and audio.
-- [MCP server](docs/mcp.md): client setup, tools, OCR and visual waits.
+- [MCP server](docs/mcp.md): client setup, tools and visual waits.
 - [JSON Lines API](api/PROTOCOL.md) and [browser protocol](web/PROTOCOL.md).
 - [Keyboard layouts](docs/CREATING_LAYOUTS.md): built-in maps and custom layouts.
 - [Development](docs/development.md).

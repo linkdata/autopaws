@@ -15,7 +15,7 @@ func TestSetupGNOMECompactDisplayQuery(t *testing.T) {
 		t.Skip("python3 is not installed")
 	}
 	var command string
-	for _, input := range setupTextInputs(t, renderSetup(setupLinuxGNOMEWayland, false, false, "")) {
+	for _, input := range setupTextInputs(t, renderSetup(setupLinuxGNOMEWayland, false)) {
 		if strings.HasPrefix(input.Text, "busctl ") {
 			if command != "" {
 				t.Fatal("multiple busctl commands")

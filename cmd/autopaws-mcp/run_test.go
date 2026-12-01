@@ -96,7 +96,7 @@ func TestCommandConfigAndOverrides(t *testing.T) {
 			if err := os.WriteFile(path, []byte(vector.contents), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			args := append([]string{"-config", path, "-tesseract", missing}, vector.args...)
+			args := append([]string{"-config", path}, vector.args...)
 			var stdout, stderr bytes.Buffer
 			code := run(t.Context(), args, failedMCPTransport{errors.New("transport failure")}, &stdout, &stderr)
 			if code != vector.code || stdout.Len() != 0 || !strings.Contains(stderr.String(), vector.text) {
@@ -130,7 +130,6 @@ func TestCommandSDKRunAndShutdown(t *testing.T) {
 			serverTransport, clientTransport := mcp.NewInMemoryTransports()
 			var stdout, stderr bytes.Buffer
 			done := make(chan int, 1)
-			missingTesseract := filepath.Join(t.TempDir(), "missing-tesseract")
 			fake := sdkNewAPI(t, func(_ net.Conn, request apiwire.Request) sdkReply {
 				if request.Token != "a+;å% secret" {
 					t.Error("configured API token was not sent")
@@ -141,14 +140,14 @@ func TestCommandSDKRunAndShutdown(t *testing.T) {
 			if err := os.WriteFile(tokenPath, []byte("a+;å% secret\n"), 0o600); err != nil {
 				t.Fatal(err)
 			}
-			args := []string{"-api", fake.listener.Addr().String(), "-tesseract", missingTesseract, "-token-file", tokenPath}
+			args := []string{"-api", fake.listener.Addr().String(), "-token-file", tokenPath}
 			if signal {
 				path := filepath.Join(t.TempDir(), "autopaws.yaml")
 				contents := []byte("api: " + fake.listener.Addr().String() + "\ntoken: '  a+;å% secret  '\nvision-api: http://localhost:11434/v1\nvision-model: model\n")
 				if err := os.WriteFile(path, contents, 0o600); err != nil {
 					t.Fatal(err)
 				}
-				args = []string{"-config", path, "-tesseract", missingTesseract}
+				args = []string{"-config", path}
 			}
 			go func() {
 				done <- run(ctx, args, serverTransport, &stdout, &stderr)

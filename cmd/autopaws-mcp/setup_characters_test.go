@@ -83,7 +83,7 @@ func setupTextInputs(t *testing.T, guide string) (inputs []setupTextInput) {
 func TestSetupLinuxSessionQueryUsesShellBuiltins(t *testing.T) {
 	const expected = `printf '%s\n' "$XDG_SESSION_TYPE" "$XDG_CURRENT_DESKTOP"`
 	var query string
-	for _, input := range setupTextInputs(t, renderSetup(setupLinux, false, false, "posix")) {
+	for _, input := range setupTextInputs(t, renderSetup(setupLinux, false)) {
 		if strings.Contains(input.Text, "XDG_SESSION_TYPE") {
 			if query != "" || !input.Raw {
 				t.Fatal("session query must be one raw command")

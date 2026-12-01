@@ -89,17 +89,6 @@ func TestCaptureJPEG(t *testing.T) {
 	}
 }
 
-func TestKeyboardProbeImageAcceptsJPEG(t *testing.T) {
-	data := unitJPEG(t)
-	owner := &toolServer{caller: unitCaller(func(_ context.Context, _ string, _, output any) error {
-		return unitAssign(output, map[string]any{"jpeg_b64": data, "width": 5, "height": 3, "target_width": 5, "target_height": 3})
-	})}
-	img, err := owner.keyboardProbeImage(t.Context())
-	if err != nil || img.Bounds() != image.Rect(0, 0, 5, 3) {
-		t.Fatalf("JPEG keyboard probe=%v %v", img, err)
-	}
-}
-
 func TestCaptureValidatesBeforeCommitting(t *testing.T) {
 	jpegData := unitJPEG(t)
 	failure := errors.New("API unavailable")
@@ -263,7 +252,7 @@ func TestCaptureHelperDoesNotCommitAndOldCaptureCannotRestoreState(t *testing.T)
 		}
 		return unitAssign(output, map[string]any{"config": map[string]int{"screen_width": 1920, "screen_height": 1080}})
 	})
-	frame, err := owner.capture(context.Background(), "future_ocr")
+	frame, err := owner.capture(context.Background(), "internal_capture")
 	if err != nil || !bytes.Equal(frame.data, jpegData) {
 		t.Fatalf("capture helper=%+v,%v", frame, err)
 	}

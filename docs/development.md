@@ -2,8 +2,7 @@
 
 Build requirements: Go 1.27.4+, Node.js 26.13.1, the golangci-lint version
 pinned in [CI](../.github/workflows/ci.yml), actionlint, ShellCheck,
-FFmpeg, zip/unzip and a C compiler for race tests. Tesseract is optional;
-the real OCR corpus test skips when it is absent.
+FFmpeg, zip/unzip and a C compiler for race tests.
 
 ## Local CI gate
 
