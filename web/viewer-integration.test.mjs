@@ -54,6 +54,8 @@ class Element extends Events {
   offsetWidth = 800;
   clientWidth = 960;
   clientHeight = 600;
+  scrollLeft = 0;
+  scrollTop = 0;
   constructor(document, id = "") { super(); this.document = document; this.id = id; }
   setAttribute(name, value) { this.attributes.set(name, value); }
   getAttribute(name) { return this.attributes.get(name) ?? null; }
@@ -72,6 +74,12 @@ class Element extends Events {
     this.fire("focus");
   }
   getBoundingClientRect() {
+    if (this.layoutFromParent) {
+      const parent = this.parent.getBoundingClientRect();
+      return {left: parent.left + Number.parseFloat(this.style.left) - this.parent.scrollLeft,
+        top: parent.top + Number.parseFloat(this.style.top) - this.parent.scrollTop,
+        width: Number.parseFloat(this.style.width), height: Number.parseFloat(this.style.height)};
+    }
     return this.rect ?? {
       left: 100, top: 70,
       width: Number.parseFloat(this.style.width) || this.offsetWidth,
@@ -113,7 +121,8 @@ let instance = 0;
 function video(generation, sequence, payload, {
   width = 1280, height = 800, crop = {x: 0, y: 40, width: 1280, height: 720},
 } = {}) {
-  const data = new ArrayBuffer(65);
+  const bytes = [255, 216, 255, payload];
+  const data = new ArrayBuffer(64 + bytes.length);
   const view = new DataView(data);
   view.setUint8(0, 1);
   view.setUint8(1, 1);
@@ -125,7 +134,7 @@ function video(generation, sequence, payload, {
   for (const [offset, key] of [[40, "x"], [44, "y"], [48, "width"], [52, "height"]]) {
     view.setUint32(offset, crop[key], true);
   }
-  view.setUint8(64, payload);
+  new Uint8Array(data, 64).set(bytes);
   return data;
 }
 
@@ -152,10 +161,12 @@ function pcm(generation, sequence, {sampleRate = 48000, channels = 2, sampleFram
 
 async function viewer(t, {nativeAudio = false, secureContext = nativeAudio,
   missingWorklet = false, prefixedAudio = false, resumeRequiresRetry = false, audioLoad = null,
-  href = "http://127.0.0.1:9999/", storage = new Map(), storageBlocked = false} = {}) {
+  href = "http://127.0.0.1:9999/", storage = new Map(), storageBlocked = false,
+  pixelRatio = 1, layoutFromParent = false, viewportRect = null} = {}) {
   const clock = new Clock();
   const window = new Events();
   window.isSecureContext = secureContext;
+  window.devicePixelRatio = pixelRatio;
   const audioContexts = [], audioNodes = [];
   class AudioContext extends Events {
     constructor({sampleRate}) {
@@ -227,13 +238,19 @@ async function viewer(t, {nativeAudio = false, secureContext = nativeAudio,
   document.documentElement = new Element(document, "html");
   document.activeElement = document.body;
   document.createElement = () => new Element(document);
-  const ids = ["toolbar", "viewport", "screen", "message", "status", "ctrl-alt-del", "alt-tab",
+  const ids = ["toolbar", "viewport", "screen", "message", "status", "resolution", "ctrl-alt-del", "alt-tab",
     "view-only", "cursor", "scaling", "fullscreen", "toolbar-handle", "capability-list", "capabilities", "fps", "audio",
     ...["mode", "reset", "status", "instructions", "apply",
       "offset-x", "offset-y", "width", "height", "span-x", "span-y", "span-width", "span-height"].map(id => `mapping-${id}`)];
   const elements = Object.fromEntries(ids.map(id => [id, new Element(document, id)]));
   for (const element of Object.values(elements)) element.parent = document.body;
   elements.screen.parent = elements.viewport;
+  elements.screen.layoutFromParent = layoutFromParent;
+  if (viewportRect) {
+    elements.viewport.rect = viewportRect;
+    elements.viewport.clientWidth = viewportRect.width;
+    elements.viewport.clientHeight = viewportRect.height;
+  }
   document.getElementById = id => {
     assert.ok(elements[id], `unexpected element ${id}`);
     return elements[id];
@@ -457,6 +474,37 @@ test("a new page displays video in view-only mode until input is enabled", async
   assert.deepEqual(h.sent, [{type: "keydown", code: "KeyA"}, {type: "keyup", code: "KeyA"}]);
 });
 
+test("capture resolution follows decoded source pixels across crop, scaling, format changes and reconnects", async t => {
+  const h = await viewer(t);
+  assert.equal(h.elements.resolution.textContent, "Capture: —");
+  await h.frame(1, 1, 1, {width: 2560, height: 1440, crop: {x: 80, y: 40, width: 2400, height: 1360}});
+  assert.equal(h.elements.resolution.textContent, "Capture: —", "metadata alone is not a decoded capture");
+  await h.image(0, {width: 2560, height: 1440});
+  assert.equal(h.elements.screen.width, 2400);
+  assert.equal(h.elements.resolution.textContent, "Capture: 2560×1440");
+  await h.click("scaling");
+  assert.equal(h.elements.resolution.textContent, "Capture: 2560×1440", "viewer scaling must not change captured dimensions");
+
+  const changed = {width: 1920, height: 1080, crop: {x: 0, y: 0, width: 1920, height: 1080}};
+  await h.frame(2, 2, 2, changed);
+  assert.equal(h.elements.resolution.textContent, "Capture: —", "a format change invalidates the prior capture");
+  await h.badImage();
+  assert.equal(h.elements.resolution.textContent, "Capture: —");
+  await h.frame(2, 3, 3, changed);
+  await h.image(2, {width: 1920, height: 1080});
+  assert.equal(h.elements.resolution.textContent, "Capture: 1920×1080");
+
+  h.socket.close(1006, "network lost");
+  await settle();
+  assert.equal(h.elements.resolution.textContent, "Capture: —");
+  h.clock.advance(500);
+  await h.socket.open();
+  assert.equal(h.elements.resolution.textContent, "Capture: —");
+  await h.show();
+  assert.equal(h.elements.resolution.textContent, "Capture: 1280×800");
+  assert.deepEqual(h.sent, [], "resolution reporting sends no target input");
+});
+
 test("new generation releases a held mouse before slow or failed replacement JPEGs", async t => {
   const h = await viewer(t);
   await h.click("view-only");
@@ -546,7 +594,7 @@ test("one decode plus one newest pending JPEG survives a continuously arriving s
   assert.equal(first.closed, true);
   assert.equal(h.draws.length, 1, "continuous same-generation input must not starve the in-flight decode");
   assert.equal(h.decodes.length, 2);
-  assert.deepEqual([...new Uint8Array(await h.decodes[1].blob.arrayBuffer())], [100]);
+  assert.deepEqual([...new Uint8Array(await h.decodes[1].blob.arrayBuffer())], [255, 216, 255, 100]);
   await h.image(1);
   assert.equal(h.draws.length, 2);
   await h.frame(0, 101);
@@ -565,7 +613,7 @@ test("a newer generation invalidates an in-flight decode before it can draw", as
   assert.equal(stale.closed, true);
   assert.equal(h.draws.length, 1);
   assert.equal(h.decodes.length, 3);
-  assert.deepEqual([...new Uint8Array(await h.decodes[2].blob.arrayBuffer())], [3]);
+  assert.deepEqual([...new Uint8Array(await h.decodes[2].blob.arrayBuffer())], [255, 216, 255, 3]);
   await h.image(2);
   assert.equal(h.draws.length, 2);
   assert.equal(h.elements.screen.width, 1280);
@@ -597,7 +645,7 @@ test("reconnect ignores old image and delayed Blob work, with no held input repl
   assert.equal(stale.closed, true);
   assert.equal(h.draws.length, 1, "old connection's decoder must not repaint");
   assert.equal(h.decodes.length, 3, "old delayed Blob must not enqueue any decoder");
-  assert.deepEqual([...new Uint8Array(await h.decodes[2].blob.arrayBuffer())], [7]);
+  assert.deepEqual([...new Uint8Array(await h.decodes[2].blob.arrayBuffer())], [255, 216, 255, 7]);
   await h.image(2);
   assert.equal(h.draws.length, 2);
   assert.equal(h.elements.status.textContent, "Connected");
@@ -945,4 +993,87 @@ test("blocked storage still permits token authentication for this page", async t
   const h = await viewer(t, {href: "http://localhost:9330/#token=a%2Bb%3B%C3%A5", storageBlocked: true});
   assert.deepEqual(h.socket.protocols, ["autopaws", "autopaws-token.612b623bc3a5"]);
   assert.deepEqual(h.cookies, []);
+});
+
+test("JPEG frames keep their MIME type and original bytes through the viewer decoder", async t => {
+  const h = await viewer(t);
+  await h.frame(1, 1, 42);
+  assert.equal(h.decodes.length, 1);
+  assert.equal(h.decodes[0].blob.type, "image/jpeg");
+  assert.deepEqual([...new Uint8Array(await h.decodes[0].blob.arrayBuffer())],
+    [255, 216, 255, 42]);
+});
+
+
+const near = (actual, expected, message) => assert.ok(Math.abs(actual - expected) < 1e-8,
+  `${message}: ${actual} != ${expected}`);
+function assertDisplayPixels(h, ratio, width, height) {
+  const rect = h.elements.screen.getBoundingClientRect();
+  near(rect.width * ratio, width, "physical image width");
+  near(rect.height * ratio, height, "physical image height");
+  near(rect.left * ratio, Math.round(rect.left * ratio), "physical left origin");
+  near(rect.top * ratio, Math.round(rect.top * ratio), "physical top origin");
+  assert.equal(h.elements.screen.width, 1280, "layout must preserve capture backing pixels");
+  assert.equal(h.elements.screen.height, 720);
+  return rect;
+}
+
+test("Fit never enlarges and uses one display pixel per capture pixel when the image fits", async t => {
+  for (const ratio of [0.8, 1, 1.25, 1.5, 2, 2.5]) await t.test(`DPR ${ratio}`, async t => {
+    const h = await viewer(t, {pixelRatio: ratio, layoutFromParent: true,
+      viewportRect: {left: 12.2, top: 78.3, width: 1800, height: 1100}});
+    await h.show();
+    const rect = assertDisplayPixels(h, ratio, 1280, 720);
+    const viewport = h.elements.viewport.getBoundingClientRect();
+    assert.ok(rect.left >= viewport.left && rect.top >= viewport.top);
+    assert.ok(rect.left + rect.width <= viewport.left + viewport.width);
+    assert.ok(rect.top + rect.height <= viewport.top + viewport.height);
+    assert.equal(h.elements.screen.style.imageRendering, "pixelated");
+    assert.equal(h.elements.viewport.classList.contains("native-size"), false);
+  });
+});
+
+test("Fit downsizes only when physical space is insufficient and keeps the image inside fractional bounds", async t => {
+  const h = await viewer(t, {pixelRatio: 1.25, layoutFromParent: true,
+    viewportRect: {left: 12.2, top: 78.3, width: 600, height: 400}});
+  await h.show();
+  const rect = assertDisplayPixels(h, 1.25, 749, 421);
+  assert.ok(rect.left >= 12.2 && rect.top >= 78.3);
+  assert.ok(rect.left + rect.width <= 612.2 && rect.top + rect.height <= 478.3);
+  assert.equal(h.elements.screen.style.imageRendering, "auto");
+});
+
+test("1:1 retains capture pixels while scrolling and maps the measured canvas endpoints", async t => {
+  const h = await viewer(t, {pixelRatio: 1.25, layoutFromParent: true,
+    viewportRect: {left: 12.2, top: 78.3, width: 600, height: 400}});
+  await h.show();
+  await h.click("scaling");
+  await h.click("view-only");
+  assert.equal(h.elements.viewport.classList.contains("native-size"), true);
+  assert.equal(h.elements.scaling.textContent, "1:1");
+  const before = assertDisplayPixels(h, 1.25, 1280, 720);
+  h.elements.viewport.scrollLeft = 103;
+  h.elements.viewport.scrollTop = 77.5;
+  h.elements.viewport.fire("scroll");
+  const after = assertDisplayPixels(h, 1.25, 1280, 720);
+  assert.ok(after.left < before.left && after.top < before.top, "scroll must move the image");
+  h.mouse("mousedown", {clientX: after.left, clientY: after.top, buttons: 1});
+  h.mouse("mouseup", {clientX: after.left + after.width - 1 / 1.25,
+    clientY: after.top + after.height - 1 / 1.25, buttons: 0});
+  assert.deepEqual(h.sent.slice(-2), [
+    {type: "mousedown", x: 0, y: 0, buttons: 1},
+    {type: "mouseup", x: 4095, y: 4095, buttons: 0},
+  ]);
+});
+
+test("browser zoom updates physical sizing without touching captured pixels", async t => {
+  const h = await viewer(t, {pixelRatio: 2, layoutFromParent: true,
+    viewportRect: {left: 12.2, top: 78.3, width: 1800, height: 1100}});
+  await h.show();
+  assertDisplayPixels(h, 2, 1280, 720);
+  const dimensions = h.dimensions.length;
+  h.window.devicePixelRatio = 1.5;
+  h.window.fire("resize");
+  assertDisplayPixels(h, 1.5, 1280, 720);
+  assert.equal(h.dimensions.length, dimensions, "zoom must not resize the canvas backing store");
 });

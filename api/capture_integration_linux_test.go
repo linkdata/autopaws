@@ -282,6 +282,7 @@ func TestCaptureAPIFreshCroppedSnapshot(t *testing.T) {
 	client, _ := captureAPI(t, manager, discover)
 	var frame struct {
 		JPEG          []byte `json:"jpeg_b64"`
+		MIMEType      string `json:"mime_type"`
 		Width, Height int
 		TargetWidth   int `json:"target_width"`
 		TargetHeight  int `json:"target_height"`
@@ -289,8 +290,8 @@ func TestCaptureAPIFreshCroppedSnapshot(t *testing.T) {
 	if err := client.Call(captureContext(t), "capture_frame", nil, &frame); err != nil {
 		t.Fatal(err)
 	}
-	decoded, err := jpeg.DecodeConfig(bytes.NewReader(frame.JPEG))
-	if err != nil || frame.Width != 160 || frame.Height != 90 || decoded.Width != frame.Width || decoded.Height != frame.Height {
+	decoded, format, err := image.DecodeConfig(bytes.NewReader(frame.JPEG))
+	if err != nil || format != "jpeg" || frame.MIMEType != "image/jpeg" || frame.Width != 160 || frame.Height != 90 || decoded.Width != frame.Width || decoded.Height != frame.Height {
 		t.Fatalf("cropped frame = %dx%d, decoded %+v, %v", frame.Width, frame.Height, decoded, err)
 	}
 	if frame.TargetWidth != 1920 || frame.TargetHeight != 1080 {

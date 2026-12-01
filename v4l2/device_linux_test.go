@@ -92,7 +92,7 @@ func fakeOperations() (*fakeCapture, operations) {
 	fake := &fakeCapture{
 		file:    &fakeFile{raw: &fakeRaw{}},
 		caps:    capability{Capabilities: capDeviceCaps | capVideoCapture | capStreaming, DeviceCaps: capVideoCapture | capStreaming},
-		formats: []uint32{PixFmtMJPEG, 'Y' | 'U'<<8 | 'Y'<<16 | 'V'<<24},
+		formats: []uint32{PixFmtMJPEG, 0},
 		actual:  pixFormat{Width: 1280, Height: 720, PixelFormat: PixFmtMJPEG, BytesPerLine: 17, SizeImage: 4096},
 		count:   2, failure: errors.New("injected failure"), mapFailure: -1,
 	}
@@ -274,7 +274,7 @@ func TestOpenNegotiatesActualFormatAndOwnsCachedFormats(t *testing.T) {
 }
 
 func TestOpenRejectsInvalidInputWithoutOpening(t *testing.T) {
-	for _, options := range []Options{{}, {Width: 1}, {Height: 1}} {
+	for _, options := range []Options{{Width: 1}, {Height: 1}} {
 		if _, err := open(context.Background(), "unused", options, operations{}); !errors.Is(err, ErrOptions) {
 			t.Fatalf("options=%+v: %v", options, err)
 		}

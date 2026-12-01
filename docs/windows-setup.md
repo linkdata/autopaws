@@ -59,9 +59,12 @@ $audio = 'dshow:PASTE_AUDIO_ALTERNATIVE_NAME'
 autopaws-kvm -web -capture-device $video -audio-device $audio
 ```
 
-Video selection prefers non-webcam names, then the first video input. The backend
-requests MJPEG at 30 fps and the configured dimensions; unsupported modes report
-unavailable. See [configuration](configuration.md) for other overrides.
+Video selection prefers non-webcam names, then the first video input. At the
+selected capture resolution, the backend prefers full-color RGB input over MJPEG
+and chooses an advertised frame rate. Raw YUV modes require color metadata that
+the mode inventory does not establish, so they are excluded. Frames use high-quality JPEG for
+snapshots and the viewer. Unsupported modes report unavailable.
+See [configuration](configuration.md) for other overrides.
 
 If Windows reports Configuration Descriptor Request Failed, resolve USB
 enumeration before trying capture. Audio open errors are logged to stderr;

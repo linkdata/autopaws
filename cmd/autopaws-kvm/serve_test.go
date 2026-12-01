@@ -92,7 +92,7 @@ func runtimeCall(client *apiclient.Client, method string, params, result any) er
 
 // startRuntime returns the actual bound listener, so callers need not guess an
 // ephemeral port or race on a sleep while waiting for daemon startup.
-func startRuntime(t *testing.T, port *runtimeTransport) (context.CancelFunc, <-chan error, net.Listener) {
+func startRuntime(t *testing.T, port *runtimeTransport, cfg config.Config) (context.CancelFunc, <-chan error, net.Listener) {
 	t.Helper()
 	ctx, cancel := context.WithCancel(context.Background())
 	bound := make(chan net.Listener, 1)
@@ -115,7 +115,6 @@ func startRuntime(t *testing.T, port *runtimeTransport) (context.CancelFunc, <-c
 			return listener, err
 		},
 	}
-	cfg := runtimeConfig()
 	cfg.DebugKeys = true
 	t.Cleanup(func() { cancel(); receiveRuntime(t, done) })
 	go func() {
@@ -128,7 +127,7 @@ func startRuntime(t *testing.T, port *runtimeTransport) (context.CancelFunc, <-c
 
 func TestRuntimeInfoIsLazyAndShutdownClosesIdleConnection(t *testing.T) {
 	port := &runtimeTransport{}
-	cancel, done, listener := startRuntime(t, port)
+	cancel, done, listener := startRuntime(t, port, runtimeConfig())
 	client := apiclient.New(listener.Addr().String())
 	var info struct {
 		Serial struct {
@@ -407,14 +406,16 @@ func TestRuntimeShutdownReleasesKeyboardAndEarlierMouseDown(t *testing.T) {
 		}
 		return ctx.Err()
 	}
-	cancel, done, listener := startRuntime(t, port)
+	cfg := runtimeConfig()
+	cfg.TypingDelayMS = 60000
+	cancel, done, listener := startRuntime(t, port, cfg)
 	client := apiclient.New(listener.Addr().String())
 	if err := runtimeCall(client, "mouse_down", map[string]any{"button": "right"}, nil); err != nil {
 		t.Fatal(err)
 	}
 	request := make(chan error, 1)
 	go func() {
-		request <- client.Call(context.Background(), "type_text", map[string]any{"text": "ab", "char_delay_ms": 60000}, nil)
+		request <- client.Call(context.Background(), "type_text", map[string]any{"text": "ab"}, nil)
 	}()
 	receiveRuntime(t, pressed)
 	cancel()
@@ -440,6 +441,7 @@ func TestRuntimeShutdownSharesInFlightCleanupBudget(t *testing.T) {
 	port.write = func(ctx context.Context, frame []byte) error {
 		if bytes.Equal(frame, ch9329.Keyboard(0, 4)) {
 			pressOnce.Do(func() { close(pressed) })
+			<-ctx.Done() // Keep the press in flight until the request is cancelled.
 		} else if bytes.Equal(frame, ch9329.Keyboard(0)) {
 			if deadline, cleanup := ctx.Deadline(); cleanup {
 				cleanupStarted = time.Now()
@@ -453,13 +455,13 @@ func TestRuntimeShutdownSharesInFlightCleanupBudget(t *testing.T) {
 		}
 		return ctx.Err()
 	}
-	cancel, done, listener := startRuntime(t, port)
+	cancel, done, listener := startRuntime(t, port, runtimeConfig())
 	client := apiclient.New(listener.Addr().String())
 	ctx, stopRequest := context.WithCancel(context.Background())
 	defer stopRequest()
 	request := make(chan error, 1)
 	go func() {
-		request <- client.Call(ctx, "type_text", map[string]any{"text": "ab", "char_delay_ms": 60000}, nil)
+		request <- client.Call(ctx, "type_text", map[string]any{"text": "ab"}, nil)
 	}()
 	receiveRuntime(t, pressed)
 	stopRequest()
@@ -491,7 +493,7 @@ func TestRuntimeRetainsSlowOperationUntilItReturns(t *testing.T) {
 		}
 		return ctx.Err()
 	}
-	cancel, done, listener := startRuntime(t, port)
+	cancel, done, listener := startRuntime(t, port, runtimeConfig())
 	client := apiclient.New(listener.Addr().String())
 	request := make(chan error, 1)
 	go func() { request <- client.Call(context.Background(), "send_key", map[string]any{"key": "a"}, nil) }()

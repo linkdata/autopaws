@@ -37,6 +37,7 @@ type Options struct {
 	SerialBaud                int
 	ScreenWidth, ScreenHeight int // Zero axes report negotiated capture dimensions; match the mouse options.
 	KeyboardLayout            string
+	TypingDelay               time.Duration // Startup delay after each typed character or tag; zero disables it.
 	LayoutsDir                string
 	ButtonMode                string
 	AbsoluteRefresh           bool

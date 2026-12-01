@@ -8,6 +8,8 @@ import (
 	"errors"
 	"strings"
 	"testing"
+	"testing/synctest"
+	"time"
 
 	"github.com/linkdata/autopaws/apiwire"
 	"github.com/linkdata/autopaws/hid"
@@ -58,7 +60,6 @@ func TestAcceptedActionLimitsWithoutExecutingDelays(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	cancel()
 	for _, test := range []struct{ method, params string }{
-		{"type_text", `{"text":"a","char_delay_ms":60000}`},
 		{"send_key_sequence", `{"steps":[{"key":"a","delay_ms":60000}],"default_delay_ms":60000}`},
 		{"send_key_sequence", `{"steps":[` + strings.Repeat(`{"key":"a"},`, hid.MaxSequenceSteps-1) + `{"key":"a"}]}`},
 	} {
@@ -68,6 +69,27 @@ func TestAcceptedActionLimitsWithoutExecutingDelays(t *testing.T) {
 	}
 	if transport.prepares != 0 || transport.writes != 0 {
 		t.Fatal("already canceled boundary probes touched input")
+	}
+}
+
+func TestTypeTextUsesStartupTypingDelay(t *testing.T) {
+	for _, delay := range []time.Duration{0, 20 * time.Millisecond} {
+		t.Run(delay.String(), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				server, controller, transport := bareServer(t, Options{TypingDelay: delay})
+				defer controller.Close()
+				started := time.Now()
+				if _, err := server.typeText(context.Background(), json.RawMessage(`{"text":"ab"}`)); err != nil {
+					t.Fatal(err)
+				}
+				if elapsed := time.Since(started); elapsed != 2*delay {
+					t.Fatalf("typing took %s; want %s", elapsed, 2*delay)
+				}
+				if transport.prepares != 1 || transport.writes != 4 {
+					t.Fatalf("typed input: prepares=%d writes=%d; want 1 and 4", transport.prepares, transport.writes)
+				}
+			})
+		})
 	}
 }
 

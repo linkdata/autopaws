@@ -55,7 +55,7 @@ PipeWire/PulseAudio fallback.
 
 While a viewer or snapshot needs capture, the daemon retries a failed source
 after a one-second backoff. Five seconds without a successfully processed frame
-also triggers recovery, including a stream of corrupt MJPEG frames. The old
+also triggers recovery, including a stream of corrupt images. The old
 source closes before another opens. A successful reopen advances the capture
 generation and rematches automatic audio; an existing viewer can resume without
 reselection or a daemon restart. Retries continue while a viewer needs video

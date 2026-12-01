@@ -15,6 +15,9 @@ func writeCaptureLog(directory, tool string, data []byte) error {
 	if err := os.Chmod(directory, 0o700); err != nil {
 		return fmt.Errorf("protect capture log directory: %w", err)
 	}
+	if err := validateJPEG(data); err != nil {
+		return err
+	}
 	file, err := os.CreateTemp(directory, time.Now().UTC().Format("20060102T150405.000000000Z")+"_"+tool+"_*.jpg")
 	if err != nil {
 		return fmt.Errorf("create capture log: %w", err)

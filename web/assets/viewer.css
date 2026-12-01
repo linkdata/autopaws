@@ -14,7 +14,8 @@ button:disabled { opacity: .4; cursor: default; }
 .status { color: #fbbf24; font-size: 12px; }
 .status.connected { color: #5eead4; }
 .status.disconnected { color: #fda4af; }
-.fps { font-variant-numeric: tabular-nums; color: #94a3b8; font-size: 12px; min-width: 38px; }
+.fps, .resolution { font-variant-numeric: tabular-nums; color: #94a3b8; font-size: 12px; }
+.fps { min-width: 38px; }
 .divider { height: 22px; border-left: 1px solid #40516a; margin: 0 2px; }
 #viewport { position: fixed; inset: 78px 12px 12px; overflow: hidden; outline: none; }
 #viewport.native-size { overflow: auto; }

@@ -40,3 +40,17 @@ func TestMalformedSelectorsSkipDiscovery(t *testing.T) {
 		})
 	}
 }
+
+func TestVideoDimensionsAllowAutomaticPair(t *testing.T) {
+	t.Setenv("PATH", t.TempDir())
+	for _, options := range []v4l2.Options{{Width: 128}, {Height: 96}} {
+		if _, err := OpenVideo(t.Context(), "avfoundation:Capture", options); !errors.Is(err, v4l2.ErrOptions) {
+			t.Fatalf("accepted incomplete dimensions %+v: %v", options, err)
+		}
+	}
+	_, err := OpenVideo(t.Context(), "avfoundation:Capture", v4l2.Options{})
+	var commandErr *exec.Error
+	if !errors.As(err, &commandErr) {
+		t.Fatalf("automatic dimensions did not reach discovery: %v", err)
+	}
+}

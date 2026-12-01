@@ -48,13 +48,14 @@ on another host, override it for MCP, for example
 | `screen-width` | `0` | Target coordinate width; zero follows negotiated capture width |
 | `screen-height` | `0` | Target coordinate height; zero follows negotiated capture height |
 | `target-layout` | `us104` | Target text layout |
+| `typing-delay-ms` | `0` | Pause after each `type_text` character or key tag, in integer milliseconds, 0–60000 |
 | `layouts-dir` | empty | Custom layouts, searched before built-ins |
 | `mouse-button-mode` | `relative` | `relative` or `absolute` button reports |
 | `mouse-absolute-refresh` | `false` | Opt in to refreshing absolute positions before input; see [mouse compatibility](target-setup.md#mouse-compatibility) |
 | `mouse-mode` | `legacy` | Identity mapping, or `extended` to require display geometry before positioned input |
 | `capture-device` | empty | Linux video path, macOS `avfoundation:NAME` or Windows `dshow:NAME`; empty auto-selects |
-| `capture-width` | `1920` | Requested width, 1–4294967295 |
-| `capture-height` | `1080` | Requested height, 1–4294967295 |
+| `capture-width` | `0` | Zero with capture-height selects the highest advertised capture resolution; otherwise explicit width |
+| `capture-height` | `0` | Zero with capture-width selects automatic capture; otherwise explicit height |
 | `autocrop` | `false` | Crop verified bars using the target aspect; applies only with both screen dimensions explicitly positive |
 | `web-fps` | `20` | Viewer frame rate, 1–120 |
 | `audio-device` | empty | Linux PCM path, macOS `avfoundation:NAME` or Windows `dshow:NAME`; `off` disables audio |
@@ -62,10 +63,23 @@ on another host, override it for MCP, for example
 | `debug-keys` | `false` | Log input/packet records regardless of log level |
 
 Supported baud rates: 1200, 1800, 2400, 4800, 9600, 19200, 38400, 57600 and 115200.
+
+`typing-delay-ms` applies to automated `type_text` input through API and MCP,
+including the last character or tag. Set it in the KVM configuration or with
+`-typing-delay-ms N`; restart the KVM to change it.
+Serial transport paces key press/release reports.
+
 Screen dimensions define the API's coordinate grid. Each omitted or zero axis
 follows the actual negotiated, uncropped capture size; a positive override fixes
-only that axis. Capture dimensions only request a video size; the device can
-negotiate another.
+only that axis. Capture dimensions must both be zero (automatic) or both positive (an explicit
+request, each at most 4294967295). Automatic capture selects the highest advertised
+resolution by pixel area. This is the USB capture mode, not detection of incoming
+HDMI timing; match the target output to it for 1:1 pixels. The device can negotiate
+another size, so inspect the actual format and fresh image dimensions.
+At the same resolution, supported uncompressed input with a known color
+interpretation is preferred over MJPEG where the backend exposes that choice. Frame rate does not take priority over
+image detail. Screenshots and the viewer share the preserved image; see
+[capture formats](browser.md).
 
 Unknown automatic axes report zero in `get_device_info` and block positioned
 input until capture delivers a frame. Call `capture_frame` or open the viewer

@@ -30,11 +30,11 @@ func TestOCREnabledToolsGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	slices.SortFunc(result.Tools, func(a, b *mcp.Tool) int { return cmp.Compare(a.Name, b.Name) })
-	if len(result.Tools) != 20 {
+	if len(result.Tools) != 30 {
 		t.Fatalf("OCR tool count=%d", len(result.Tools))
 	}
 	for _, tool := range result.Tools {
-		readOnly := slices.Contains([]string{"capture_screen", "get_screen_text", "get_device_info", "get_mouse_mapping", "list_capture_devices", "list_keyboard_layouts", "setup"}, tool.Name)
+		readOnly := slices.Contains([]string{"capture_screen", "get_screen_text", "get_device_info", "get_mouse_mapping", "list_capture_devices", "list_keyboard_layouts", "setup", "setup_linux_gnome_wayland", "setup_linux_wayland", "setup_linux_x11", "setup_macos_displays", "setup_pointer", "setup_windows_displays"}, tool.Name)
 		if (tool.Annotations != nil && tool.Annotations.ReadOnlyHint) != readOnly {
 			t.Errorf("%s annotations=%+v", tool.Name, tool.Annotations)
 		}
@@ -76,11 +76,12 @@ func TestOCRToolsUseFreshCaptureAndOneRawCommand(t *testing.T) {
 		return sdkDefaultReply(request, capture)
 	})
 	session := sdkConnect(t, newServer(t.Context(), mcpOptions{TesseractPath: path}, apiclient.New(fake.listener.Addr().String())))
-	result := sdkTool(t, session, "get_screen_text", map[string]any{}, false)
+	region := screenRegion{Width: 5, Height: 3}
+	result := sdkTool(t, session, "get_screen_text", map[string]any{"region": region}, false)
 	if text := strings.TrimSpace(sdkText(result)); text != "result line\n\n\nsecond line" {
 		t.Fatalf("screen OCR=%q", text)
 	}
-	result = sdkTool(t, session, "execute_and_read", map[string]any{"command": "printf '{literal}'", "wait_seconds": 0.02}, false)
+	result = sdkTool(t, session, "execute_and_read", map[string]any{"command": "printf '{literal}'", "wait_seconds": 0.02, "region": region}, false)
 	if strings.TrimSpace(sdkText(result)) != "result line\n\n\nsecond line" {
 		t.Fatalf("command OCR=%s", sdkText(result))
 	}
@@ -113,9 +114,9 @@ func TestOCRDoesNotEstablishOrReplaceScreenshotCoordinates(t *testing.T) {
 	})
 	session := sdkConnect(t, newServer(t.Context(), mcpOptions{TesseractPath: path}, apiclient.New(fake.listener.Addr().String())))
 	for _, tool := range []string{"get_screen_text", "execute_and_read"} {
-		args := map[string]any{}
+		args := map[string]any{"region": screenRegion{Width: 2, Height: 2}}
 		if tool == "execute_and_read" {
-			args = map[string]any{"command": "hello", "wait_seconds": 0}
+			args["command"], args["wait_seconds"] = "hello", 0
 		}
 		sdkTool(t, session, tool, args, false)
 		sdkTool(t, session, "mouse_move", map[string]any{"x": 0, "y": 0}, true)
@@ -123,9 +124,9 @@ func TestOCRDoesNotEstablishOrReplaceScreenshotCoordinates(t *testing.T) {
 	sdkTool(t, session, "capture_screen", map[string]any{}, false)
 	current.Store(1)
 	for _, tool := range []string{"get_screen_text", "execute_and_read"} {
-		args := map[string]any{}
+		args := map[string]any{"region": screenRegion{Width: 2, Height: 2}}
 		if tool == "execute_and_read" {
-			args = map[string]any{"command": "hello", "wait_seconds": 0}
+			args["command"], args["wait_seconds"] = "hello", 0
 		}
 		sdkTool(t, session, tool, args, false)
 		sdkTool(t, session, "mouse_move", map[string]any{"x": 4, "y": 2}, false)
@@ -155,22 +156,23 @@ func TestOCRFailuresAreToolErrorsAndInvalidWaitSendsNoInput(t *testing.T) {
 		return sdkDefaultReply(request, capture)
 	})
 	session := sdkConnect(t, newServer(t.Context(), mcpOptions{TesseractPath: path}, apiclient.New(fake.listener.Addr().String())))
+	region := screenRegion{Width: 5, Height: 3}
 	for _, value := range []float64{-0.01, 60.01} {
-		sdkTool(t, session, "execute_and_read", map[string]any{"command": "do not type", "wait_seconds": value}, true)
+		sdkTool(t, session, "execute_and_read", map[string]any{"command": "do not type", "wait_seconds": value, "region": region}, true)
 	}
 	if len(fake.snapshot()) != 0 {
 		t.Fatal("invalid wait sent API input")
 	}
-	result := sdkTool(t, session, "get_screen_text", map[string]any{}, true)
+	result := sdkTool(t, session, "get_screen_text", map[string]any{"region": region}, true)
 	if !strings.Contains(sdkText(result), "fake Tesseract failure") || strings.Contains(sdkText(result), "[OCR Error:") {
 		t.Fatalf("OCR failure=%s", sdkText(result))
 	}
 	unavailable.Store(true)
-	result = sdkTool(t, session, "get_screen_text", map[string]any{}, true)
+	result = sdkTool(t, session, "get_screen_text", map[string]any{"region": region}, true)
 	if !strings.Contains(sdkText(result), "capture missing") {
 		t.Fatalf("capture failure=%s", sdkText(result))
 	}
-	sdkTool(t, session, "execute_and_read", map[string]any{"command": "hello", "wait_seconds": 0}, true)
+	sdkTool(t, session, "execute_and_read", map[string]any{"command": "hello", "wait_seconds": 0, "region": region}, true)
 }
 
 func TestOCRRuntimeAvailabilityAndStderrWarning(t *testing.T) {
@@ -206,9 +208,9 @@ func TestOCRRuntimeAvailabilityAndStderrWarning(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := 18
+			want := 27
 			if available {
-				want = 20
+				want = 30
 			}
 			if len(tools.Tools) != want {
 				t.Fatalf("available%t tools%d want%d", available, len(tools.Tools), want)

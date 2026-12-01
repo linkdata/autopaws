@@ -59,8 +59,11 @@ names with colons, numeric/reserved prefixes and ambiguous prefixes are rejected
 Disconnect duplicate devices or rename them through supported vendor tooling.
 Repeat discovery after reconnecting hardware; AVFoundation indices can change.
 
-The backend requests 30 fps at the configured size and encodes MJPEG. Unsupported
-modes report unavailable. The inventory does not enumerate pixel formats.
+The backend selects an advertised capture size and frame rate, requires confirmed
+RGB pixel buffers, and encodes high-quality JPEG for snapshots and the viewer.
+Unsupported RGB requests report unavailable. RGB buffers do not establish the
+capture device's underlying transport encoding. The inventory does not enumerate
+pixel formats.
 For dimensions and other overrides, see [configuration](configuration.md).
 
 ## Audio and recovery

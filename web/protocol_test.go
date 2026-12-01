@@ -150,12 +150,26 @@ func TestBoundedMessageWriterFailureIdentity(t *testing.T) {
 			}
 			return &messageWriter{writeErr: test.write, finish: func([]byte) error { return test.close }}, nil
 		}
-		err := fixture.server.writeMessage(t.Context(), conn, websocket.MessageBinary, []byte("header"), []byte("payload"))
+		err := fixture.server.writeMessage(t.Context(), conn, websocket.MessageBinary, fixture.server.options.WriteTimeout, []byte("header"), []byte("payload"))
 		for _, want := range []error{test.open, test.write, test.close} {
 			if want != nil && !errors.Is(err, want) {
 				t.Errorf("write lost error%v:%v", want, err)
 			}
 		}
+	}
+}
+
+func TestVideoWriteTimeoutScalesAndStaysBounded(t *testing.T) {
+	for _, test := range []struct {
+		bytes int
+		want  time.Duration
+	}{{0, time.Second}, {1 << 20, 2 * time.Second}, {8 << 20, 9 * time.Second}, {32 << 20, 33 * time.Second}, {64 << 20, 33 * time.Second}} {
+		if got := videoWriteTimeout(time.Second, test.bytes); got != test.want {
+			t.Errorf("video timeout for %d bytes = %s, want %s", test.bytes, got, test.want)
+		}
+	}
+	if got := videoWriteTimeout(5*time.Second, 1<<20); got != 5*time.Second {
+		t.Fatalf("configured timeout shortened: %s", got)
 	}
 }
 

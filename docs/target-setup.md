@@ -10,28 +10,44 @@ explicitly to match the target output's aspect ratio.
 
 Use the highest resolution where HDMI output and the actual capture frame
 match pixel for pixel. A card accepting 4K but capturing 1080p loses detail.
-On Linux hosts, `autopaws-kvm --list-devices` can confirm the card offers
-MJPG. On all hosts, check negotiated dimensions with API `get_device_info` and
-a fresh frame. Desktop coordinate units can differ from output pixels when
+On Linux hosts, `autopaws-kvm --list-devices` lists the card's capture formats.
+On all hosts, check negotiated dimensions with API `get_device_info` and
+a fresh frame. Do not assume an omitted resolution selects HDMI-native pixels:
+driver defaults can select a different USB capture size. Automatic capture
+prefers the highest supported capture resolution. MCP setup compares the
+target's active output pixel mode with the actual frame before pointer checks.
+For verified mirroring, setup can request the known physical output resolution
+through `set_capture_resolution`, then verify a fresh frame. Unknown or still
+different sizes stop setup for the user to match them. Desktop coordinate units can differ from output pixels when
 scaling is enabled.
 
-Start with a single or mirrored display. For an extended desktop, make the
-captured display primary/main and place it at the top-left of the arrangement,
-with other displays to its right or below. Absolute input can be restricted to
-the primary display on macOS or span the whole virtual desktop on GNOME Wayland.
-Use display mapping when input spans more than the captured display.
+For MCP setup, use a single or mirrored display, or make the captured display
+primary/main at the upper-left. The user prepares these display settings.
+Capture first, then confirm this from already-visible target
+display settings or the user before automated input; do not navigate settings
+yet. On an extended desktop, absolute input can be restricted to
+the main display on macOS or span the whole virtual desktop on GNOME Wayland.
+Use display mapping when input spans more than capture, even when capture is
+primary and at the top-left. Making a display primary does not restrict GNOME
+Wayland's absolute pointer span.
 
 - **macOS:** System Settings → Displays → select the captured display → Use as → Main display, or mirror.
 - **Windows:** Settings → System → Display → select the captured display → Make this my main display, or duplicate.
-- **GNOME:** Settings → Displays → Mirror, or configure the extended desktop with [display mapping](#display-mapping).
+- **GNOME:** Settings → Displays → make capture primary, or mirror; configure extended desktops with [display mapping](#display-mapping).
 
 When mirroring, optimize output for the capture display to avoid scaling or
 letterboxing from another panel. Keep text readable at the chosen size.
 
+Before typing a setup probe or command, confirm the terminal is on the captured
+display, visible, focused and at an empty prompt. If it opens elsewhere, stop
+and ask the user to move it.
+
 Before positioned clicks or drags, capture a fresh frame and move the pointer
 to two widely separated image points. Check the actual target cursor at both.
-If it stays on another display or moves by the wrong amount, correct the display
-setup or mapping. Recheck after layout, resolution or scaling changes.
+If it stays on another display or moves by the wrong amount, stop and ask the
+user to make capture primary/main at the upper-left with the highest supported
+native capture resolution, or mirror. Recheck after layout, resolution or scaling
+changes.
 autopaws does not detect display arrangements. Relative movement across displays
 does not establish the absolute HID range. Selecting a capture device does not
 redirect HID input; geometry cannot reach a display outside that range.

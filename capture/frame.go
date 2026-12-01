@@ -1,12 +1,15 @@
-// Package capture normalizes and distributes MJPEG frames from a shared source.
+// Package capture distributes native-resolution images from a shared source.
 package capture
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
 	"image"
 	"image/jpeg"
 	"sync"
+
+	"github.com/linkdata/autopaws/v4l2"
 )
 
 // Metadata describes a [Frame]'s geometry, source generation and timing.
@@ -24,8 +27,8 @@ type Metadata struct {
 	DeliverySequence         uint64 // Manager-wide order; survives idle source reopen.
 }
 
-// Snapshot contains the cropped JPEG when a crop is active, or the normalized
-// source JPEG otherwise. Bytes are read-only and may be shared with other users.
+// Snapshot contains a high-quality cropped JPEG, or the unchanged source JPEG.
+// Bytes are read-only and may be shared with other users.
 type Snapshot struct {
 	JPEG          []byte
 	Width, Height int
@@ -55,13 +58,15 @@ func (frame *Frame) JPEG() []byte { return frame.jpeg }
 
 func (frame *Frame) decoded() (image.Image, error) {
 	frame.decode.Do(func() {
-		frame.image, frame.decodeErr = jpeg.Decode(bytes.NewReader(frame.jpeg))
+		if frame.image == nil {
+			frame.image, frame.decodeErr = jpeg.Decode(bytes.NewReader(frame.jpeg))
+		}
 	})
 	return frame.image, frame.decodeErr
 }
 
 // Snapshot validates a full decode even on the passthrough path and caches the
-// only server encode, fixed at quality 85. A crop is encoded once per Frame,
+// crop encode. A crop is encoded once per Frame,
 // regardless of how many snapshot requests receive that frame.
 func (frame *Frame) Snapshot() (Snapshot, error) {
 	frame.encode.Do(func() {
@@ -77,17 +82,17 @@ func (frame *Frame) Snapshot() (Snapshot, error) {
 				frame.encodeErr = fmt.Errorf("crop %v outside frame %v", crop, img.Bounds())
 				return
 			}
-			// JPEG decodes to one of these standard image types, all of which
+			// JPEG and raw capture use standard image types, all of which
 			// implement SubImage without copying the decoded pixels.
 			img = img.(interface {
 				SubImage(image.Rectangle) image.Image
 			}).SubImage(crop)
-			var encoded bytes.Buffer
-			if err := jpeg.Encode(&encoded, img, &jpeg.Options{Quality: 85}); err != nil {
+			encoded, err := encodeJPEG(img)
+			if err != nil {
 				frame.encodeErr = err
 				return
 			}
-			result.JPEG, result.Width, result.Height = encoded.Bytes(), crop.Dx(), crop.Dy()
+			result.JPEG, result.Width, result.Height = encoded, crop.Dx(), crop.Dy()
 		}
 		frame.snapshot = result
 	})
@@ -108,17 +113,29 @@ func newProcessor(autocrop bool, screenWidth, screenHeight int) *processor {
 
 // process takes ownership of raw. Full decoding happens during initial warmup,
 // crop detection and snapshot acquisition, then is reused by Snapshot.
-func (processor *processor) process(raw []byte, metadata Metadata, needSnapshot bool) (*Frame, error) {
+func (processor *processor) process(raw []byte, metadata Metadata, needSnapshot bool, pixels image.Image) (*Frame, error) {
+	if len(raw) > v4l2.MaxImageBytes {
+		return nil, fmt.Errorf("%w: capture image exceeds %d bytes", errInvalidCaptureImage, v4l2.MaxImageBytes)
+	}
 	normalized := NormalizeMJPEG(raw)
+	if len(normalized) > v4l2.MaxImageBytes {
+		return nil, fmt.Errorf("%w: normalized capture image exceeds %d bytes", errInvalidCaptureImage, v4l2.MaxImageBytes)
+	}
 	config, err := jpeg.DecodeConfig(bytes.NewReader(normalized))
 	if err != nil {
 		return nil, err
 	}
 	if metadata.Width <= 0 || metadata.Height <= 0 || config.Width != metadata.Width || config.Height != metadata.Height {
-		return nil, fmt.Errorf("JPEG size %dx%d differs from capture size %dx%d", config.Width, config.Height, metadata.Width, metadata.Height)
+		return nil, fmt.Errorf("%w: image size %dx%d differs from capture size %dx%d", errInvalidCaptureImage, config.Width, config.Height, metadata.Width, metadata.Height)
+	}
+	if uint64(config.Width)*uint64(config.Height) > v4l2.MaxImagePixels {
+		return nil, fmt.Errorf("%w: capture image exceeds %d pixels", errInvalidCaptureImage, v4l2.MaxImagePixels)
+	}
+	if pixels != nil && pixels.Bounds() != image.Rect(0, 0, config.Width, config.Height) {
+		return nil, fmt.Errorf("%w: decoded pixel bounds do not match capture dimensions", errInvalidCaptureImage)
 	}
 	processor.frames++
-	frame := &Frame{metadata: metadata, jpeg: normalized}
+	frame := &Frame{metadata: metadata, jpeg: normalized, image: pixels}
 	detect := processor.autocrop && (!processor.started || processor.frames%30 == 0 || needSnapshot && processor.crop.Empty())
 	if !processor.started || detect || needSnapshot {
 		img, err := frame.decoded()
@@ -132,4 +149,27 @@ func (processor *processor) process(raw []byte, metadata Metadata, needSnapshot 
 	processor.started = true
 	frame.metadata.Crop = processor.crop
 	return frame, nil
+}
+
+var errInvalidCaptureImage = errors.New("invalid capture image")
+
+type imageBuffer struct{ bytes.Buffer }
+
+func (buffer *imageBuffer) Write(data []byte) (int, error) {
+	if len(data) > v4l2.MaxImageBytes-buffer.Len() {
+		return 0, fmt.Errorf("capture image exceeds %d bytes", v4l2.MaxImageBytes)
+	}
+	return buffer.Buffer.Write(data)
+}
+
+func encodeJPEG(img image.Image) ([]byte, error) {
+	bounds := img.Bounds()
+	if bounds.Empty() || uint64(bounds.Dx())*uint64(bounds.Dy()) > v4l2.MaxImagePixels {
+		return nil, fmt.Errorf("invalid capture image bounds %v", bounds)
+	}
+	var buffer imageBuffer
+	if err := jpeg.Encode(&buffer, img, &jpeg.Options{Quality: 98}); err != nil {
+		return nil, err
+	}
+	return buffer.Bytes(), nil
 }

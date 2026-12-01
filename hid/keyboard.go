@@ -27,8 +27,7 @@ var (
 
 // TypeOptions controls literal typing and delays after characters and tags.
 //
-// The delay includes the last character/tag. Nil CharDelay uses 20 ms;
-// an explicit zero omits the delay.
+// The delay includes the last character/tag. Nil or zero CharDelay omits it.
 type TypeOptions struct {
 	Raw       bool
 	CharDelay *time.Duration
@@ -96,7 +95,7 @@ func delayValue(value *time.Duration, fallback time.Duration) (time.Duration, er
 //
 // Raw mode treats tags/braces literally and normalizes CRLF/CR to LF.
 func (keyboard *Keyboard) TypeText(ctx context.Context, text string, options TypeOptions) error {
-	delay, err := delayValue(options.CharDelay, 20*time.Millisecond)
+	delay, err := delayValue(options.CharDelay, 0)
 	if err != nil {
 		return err
 	}
@@ -203,9 +202,6 @@ func (keyboard *Keyboard) play(ctx context.Context, plan []keyGroup) error {
 					return err
 				}
 				if err := current.write(ch9329.Keyboard(stroke.Modifier, stroke.Keycode)); err != nil {
-					return err
-				}
-				if err := wait(current.ctx, 10*time.Millisecond); err != nil {
 					return err
 				}
 				if err := current.write(ch9329.Keyboard(0)); err != nil {

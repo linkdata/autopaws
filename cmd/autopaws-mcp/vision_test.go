@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"image"
+	"image/color"
 	"image/jpeg"
 	"io"
 	"net/http"
@@ -224,8 +225,14 @@ func TestVisionProviderFailureAndCancellation(t *testing.T) {
 }
 
 func TestVisionPreparationPreservesReturnedImage(t *testing.T) {
+	img := image.NewGray(image.Rect(0, 0, 200, 100))
+	for y := range 100 {
+		for x := range 200 {
+			img.SetGray(x, y, color.Gray{Y: uint8(x*17 + y*29)})
+		}
+	}
 	var data bytes.Buffer
-	if err := jpeg.Encode(&data, image.NewRGBA(image.Rect(0, 0, 200, 100)), nil); err != nil {
+	if err := jpeg.Encode(&data, img, &jpeg.Options{Quality: 100}); err != nil {
 		t.Fatal(err)
 	}
 	client := &visionClient{maxWidth: 64}
@@ -237,9 +244,22 @@ func TestVisionPreparationPreservesReturnedImage(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	config, err := jpeg.DecodeConfig(bytes.NewReader(prepared))
-	if err != nil || config.Width != 64 || config.Height != 32 {
+	config, format, err := image.DecodeConfig(bytes.NewReader(prepared))
+	if err != nil || format != "jpeg" || config.Width != 64 || config.Height != 32 {
 		t.Fatalf("resized image = %+v, %v", config, err)
+	}
+	resized, err := jpeg.Decode(bytes.NewReader(prepared))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for y := range 32 {
+		for x := range 64 {
+			want := int(color.GrayModel.Convert(decoded.At(x*200/64, y*100/32)).(color.Gray).Y)
+			got := int(color.GrayModel.Convert(resized.At(x, y)).(color.Gray).Y)
+			if got < want-2 || got > want+2 {
+				t.Fatalf("JPEG resize lost detail at (%d,%d): got %d, want near %d", x, y, got, want)
+			}
+		}
 	}
 	client.maxWidth = 960
 	prepared, err = client.image(t.Context(), data.Bytes(), decoded)

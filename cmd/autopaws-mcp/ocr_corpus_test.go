@@ -1,8 +1,10 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
 	"flag"
+	"image/jpeg"
 	"os"
 	"path/filepath"
 	"testing"
@@ -59,11 +61,15 @@ func TestOCRCorpus(t *testing.T) {
 	var results []result
 	for _, sample := range corpus {
 		t.Run(sample.Name, func(t *testing.T) {
-			jpeg, err := os.ReadFile(filepath.Join(directory, sample.JPEG))
+			jpegData, err := os.ReadFile(filepath.Join(directory, sample.JPEG))
 			if err != nil {
 				t.Fatal(err)
 			}
-			actual, err := extractOCR(t.Context(), executable, jpeg, ocrInput{})
+			config, err := jpeg.DecodeConfig(bytes.NewReader(jpegData))
+			if err != nil {
+				t.Fatal(err)
+			}
+			actual, err := extractOCR(t.Context(), executable, jpegData, ocrInput{Region: screenRegion{Width: config.Width, Height: config.Height}})
 			if err != nil {
 				t.Fatal(err)
 			}

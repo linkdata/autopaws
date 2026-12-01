@@ -117,8 +117,8 @@ func TestOCRRegionRejectsBasicGeometryBeforeInputOrCapture(t *testing.T) {
 		t.Fatal("invalid region reached the daemon")
 		return nil
 	})}
-	for _, region := range []screenRegion{{X: -1, Width: 1, Height: 1}, {Width: 0, Height: 1}, {Width: 1, Height: -1}} {
-		input := ocrInput{Region: &region}
+	for _, region := range []screenRegion{{}, {X: -1, Width: 1, Height: 1}, {Width: 0, Height: 1}, {Width: 1, Height: -1}} {
+		input := ocrInput{Region: region}
 		if _, err := owner.getScreenText(t.Context(), nil, input); err == nil {
 			t.Fatal("get_screen_text accepted invalid region")
 		}
@@ -128,12 +128,49 @@ func TestOCRRegionRejectsBasicGeometryBeforeInputOrCapture(t *testing.T) {
 	}
 }
 
+func TestOCRToolsRequireRegionBeforeInputOrCapture(t *testing.T) {
+	fake := sdkNewAPI(t, func(_ net.Conn, request apiwire.Request) sdkReply {
+		t.Errorf("invalid OCR arguments reached API method %s", request.Method)
+		return sdkReply{code: apiwire.ErrUnavailable}
+	})
+	session := sdkConnect(t, newServer(t.Context(), mcpOptions{TesseractPath: "must-not-run"}, apiclient.New(fake.listener.Addr().String())))
+	for _, tool := range []string{"get_screen_text", "execute_and_read"} {
+		for _, form := range []string{"missing", "null"} {
+			t.Run(tool+"/"+form, func(t *testing.T) {
+				args := map[string]any{}
+				if form == "null" {
+					args["region"] = nil
+				}
+				if tool == "execute_and_read" {
+					args["command"] = "must not type"
+				}
+				result, err := session.client.CallTool(sdkContext(t), &mcp.CallToolParams{Name: tool, Arguments: args})
+				if err == nil && (result == nil || !result.IsError) {
+					t.Fatalf("%s region accepted: %+v", form, result)
+				}
+				message := ""
+				if err != nil {
+					message = err.Error()
+				} else {
+					message = sdkText(result)
+				}
+				if !strings.Contains(message, "region") {
+					t.Fatalf("%s region failed for an unrelated reason: %s", form, message)
+				}
+			})
+		}
+	}
+	if requests := fake.snapshot(); len(requests) != 0 {
+		t.Fatalf("missing/null OCR region contacted API: %+v", requests)
+	}
+}
+
 func TestOCRRegionKeepsCMYKUnsupported(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("testdata", "ocr", "unsupported-cmyk.jpg"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := extractOCR(t.Context(), "must-not-run", data, ocrInput{Region: &screenRegion{Width: 1, Height: 1}}); err == nil || !strings.Contains(err.Error(), "color model") {
+	if _, err := extractOCR(t.Context(), "must-not-run", data, ocrInput{Region: screenRegion{Width: 1, Height: 1}}); err == nil || !strings.Contains(err.Error(), "color model") {
 		t.Fatalf("cropping changed CMYK handling: %v", err)
 	}
 }

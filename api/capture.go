@@ -157,13 +157,17 @@ func (server *Server) captureFrame(ctx context.Context, data json.RawMessage) (a
 	width, height := server.screenDimensions(bound)
 	return struct {
 		JPEG            []byte `json:"jpeg_b64"`
+		MIMEType        string `json:"mime_type"`
 		Width           int    `json:"width"`
 		Height          int    `json:"height"`
 		TargetWidth     int    `json:"target_width"`
 		TargetHeight    int    `json:"target_height"`
 		MappingRevision uint64 `json:"mapping_revision"`
 		FrameSequence   uint64 `json:"frame_sequence"`
-	}{frame.JPEG, frame.Width, frame.Height, width, height, mapping.Revision, frame.Sequence}, nil
+	}{
+		JPEG: frame.JPEG, MIMEType: "image/jpeg",
+		Width: frame.Width, Height: frame.Height, TargetWidth: width, TargetHeight: height, MappingRevision: mapping.Revision, FrameSequence: frame.Sequence,
+	}, nil
 }
 
 func (server *Server) listCaptureDevices(ctx context.Context, data json.RawMessage) (any, error) {

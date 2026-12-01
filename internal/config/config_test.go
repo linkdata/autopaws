@@ -29,7 +29,6 @@ func TestDefaults(t *testing.T) {
 		API:          "127.0.0.1:9329",
 		SerialBaud:   9600,
 		TargetLayout: "us104", MouseButtonMode: "relative",
-		CaptureWidth: 1920, CaptureHeight: 1080,
 		WebFPS: 20, LogLevel: "info",
 	}
 	if got := Defaults(); got != want {
@@ -121,6 +120,7 @@ serial-baud: 19200
 screen-width: 1280
 screen-height: 720
 target-layout: se105
+typing-delay-ms: 30
 layouts-dir: ""
 mouse-button-mode: relative
 capture-device: /dev/video7
@@ -135,6 +135,7 @@ debug-keys: true
 	want := Config{
 		API: "127.0.0.1:1001", Web: "[::1]:1002", SerialDevice: "/dev/serial/by-id/testing",
 		SerialBaud: 19200, ScreenWidth: 1280, ScreenHeight: 720, TargetLayout: "se105",
+		TypingDelayMS:   30,
 		MouseButtonMode: "relative", CaptureDevice: "/dev/video7", CaptureWidth: 640,
 		CaptureHeight: 480, Autocrop: true, WebFPS: 30, AudioDevice: "off", LogLevel: "WARN", DebugKeys: true,
 	}
@@ -146,9 +147,11 @@ debug-keys: true
 	want.API, want.Web, want.Autocrop, want.DebugKeys = "", ":0", false, false
 	want.SerialDevice, want.AudioDevice, want.WebFPS = "", "", 1
 	want.ScreenWidth = 0
+	want.TypingDelayMS = 0
 	got, _, err = Parse([]string{
 		"-config", path, "-api=", "-web", ":0", "-autocrop=false", "-debug-keys=false",
 		"-serial-device=", "-audio-device=", "-web-fps", "1", "-screen-width=0",
+		"-typing-delay-ms=0",
 	})
 	if err != nil || got != want {
 		t.Fatalf("explicit zero/false/empty overlay = %+v, %v; want %+v", got, err, want)
@@ -163,11 +166,12 @@ func TestEveryFlagOverridesFile(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(directory, "custom.yaml"), []byte("overrides: {}"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	path := writeConfig(t, "api: ':1'\nweb-fps: 0\n")
+	path := writeConfig(t, "api: ':1'\nweb-fps: 0\ntyping-delay-ms: 60001\n")
 	args := []string{
 		"-config", path, "-api", "localhost:22", "-web", "[::]:9330",
 		"-serial-device", "/dev/ttyUSB4", "-serial-baud", "115200",
 		"-screen-width", "1", "-screen-height", "2", "-target-layout", "custom",
+		"-typing-delay-ms", "20",
 		"-layouts-dir", directory, "-mouse-button-mode", "relative",
 		"-capture-device", "/dev/video2", "-capture-width", "3", "-capture-height", "4",
 		"-autocrop", "-web-fps", "120", "-audio-device", "/dev/snd/pcmC1D0c",
@@ -176,6 +180,7 @@ func TestEveryFlagOverridesFile(t *testing.T) {
 	want := Config{
 		API: "localhost:22", Web: "[::]:9330", SerialDevice: "/dev/ttyUSB4", SerialBaud: 115200,
 		ScreenWidth: 1, ScreenHeight: 2, TargetLayout: "custom", LayoutsDir: directory,
+		TypingDelayMS:   20,
 		MouseButtonMode: "relative", CaptureDevice: "/dev/video2", CaptureWidth: 3,
 		CaptureHeight: 4, Autocrop: true, WebFPS: 120, AudioDevice: "/dev/snd/pcmC1D0c", LogLevel: "debug", DebugKeys: true,
 	}
@@ -257,6 +262,7 @@ func TestAggregatedValidation(t *testing.T) {
 	cfg.API, cfg.Web = "missing-port", ":65536"
 	cfg.SerialBaud, cfg.ScreenWidth, cfg.ScreenHeight = 1, -1, -1
 	cfg.TargetLayout, cfg.MouseButtonMode = "missing-layout", "wrong"
+	cfg.TypingDelayMS = -1
 	cfg.CaptureDevice, cfg.CaptureWidth, cfg.CaptureHeight = "0", 0, -1
 	cfg.WebFPS, cfg.AudioDevice, cfg.LogLevel = 0, "2", "verbose"
 	err := cfg.Validate()
@@ -264,7 +270,7 @@ func TestAggregatedValidation(t *testing.T) {
 		t.Fatal(err)
 	}
 	last := -1
-	for _, setting := range []string{"api:", "web:", "serial-baud:", "screen-width:", "screen-height:", "target-layout:", "mouse-button-mode:", "capture-device:", "capture-width:", "capture-height:", "web-fps:", "audio-device:", "log-level:"} {
+	for _, setting := range []string{"api:", "web:", "serial-baud:", "screen-width:", "screen-height:", "target-layout:", "typing-delay-ms:", "mouse-button-mode:", "capture-device:", "capture-width:", "capture-height:", "web-fps:", "audio-device:", "log-level:"} {
 		position := strings.Index(err.Error(), setting)
 		if position <= last {
 			t.Fatalf("missing/out-of-order %s in %v", setting, err)
@@ -277,6 +283,32 @@ func TestAggregatedValidation(t *testing.T) {
 }
 
 func TestSupportedValuesAndBounds(t *testing.T) {
+	for _, delay := range []int{0, 60000} {
+		cfg := Defaults()
+		cfg.TypingDelayMS = delay
+		if err := cfg.Validate(); err != nil {
+			t.Errorf("typing delay %d: %v", delay, err)
+		}
+	}
+	for _, delay := range []int{-1, 60001, math.MaxInt} {
+		if _, _, err := Parse([]string{"-typing-delay-ms", strconv.Itoa(delay)}); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "typing-delay-ms") {
+			t.Errorf("invalid typing delay %d accepted: %v", delay, err)
+		}
+	}
+	for _, dimensions := range [][2]int{{0, 0}, {2560, 1440}} {
+		cfg := Defaults()
+		cfg.CaptureWidth, cfg.CaptureHeight = dimensions[0], dimensions[1]
+		if err := cfg.Validate(); err != nil {
+			t.Errorf("capture dimensions %v: %v", dimensions, err)
+		}
+	}
+	for _, dimensions := range [][2]int{{0, 1440}, {2560, 0}, {-1, 0}, {0, -1}} {
+		cfg := Defaults()
+		cfg.CaptureWidth, cfg.CaptureHeight = dimensions[0], dimensions[1]
+		if err := cfg.Validate(); !errors.Is(err, ErrInvalid) {
+			t.Errorf("invalid capture dimensions %v accepted: %v", dimensions, err)
+		}
+	}
 	for _, baud := range []int{1200, 1800, 2400, 4800, 9600, 19200, 38400, 57600, 115200} {
 		cfg := Defaults()
 		cfg.API, cfg.SerialBaud = "localhost:9329", baud
@@ -344,7 +376,7 @@ func TestNoEnvironmentOrAutomaticFiles(t *testing.T) {
 func TestUsageAndLoggers(t *testing.T) {
 	var usage bytes.Buffer
 	WriteUsage(&usage)
-	for _, setting := range []string{"config", "api", "web", "serial-device", "serial-baud", "screen-width", "screen-height", "target-layout", "layouts-dir", "mouse-button-mode", "mouse-absolute-refresh", "capture-device", "capture-width", "capture-height", "autocrop", "web-fps", "audio-device", "log-level", "debug-keys"} {
+	for _, setting := range []string{"config", "api", "web", "serial-device", "serial-baud", "screen-width", "screen-height", "target-layout", "typing-delay-ms", "layouts-dir", "mouse-button-mode", "mouse-absolute-refresh", "capture-device", "capture-width", "capture-height", "autocrop", "web-fps", "audio-device", "log-level", "debug-keys"} {
 		if !strings.Contains(usage.String(), "-"+setting) {
 			t.Errorf("usage omitted %s: %s", setting, usage.String())
 		}

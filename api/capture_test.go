@@ -22,9 +22,15 @@ import (
 	"github.com/linkdata/autopaws/v4l2"
 )
 
-type metadataCaptureSource struct{ frames <-chan v4l2.Frame }
+type metadataCaptureSource struct {
+	frames <-chan v4l2.Frame
+	format v4l2.Format
+}
 
-func (*metadataCaptureSource) Format() v4l2.Format {
+func (source *metadataCaptureSource) Format() v4l2.Format {
+	if source.format.FourCC != 0 {
+		return source.format
+	}
 	return v4l2.Format{Width: 5, Height: 3, FourCC: v4l2.PixFmtMJPEG}
 }
 
@@ -38,6 +44,43 @@ func (source *metadataCaptureSource) ReadFrame(ctx context.Context) (v4l2.Frame,
 }
 
 func (*metadataCaptureSource) Close() error { return nil }
+
+func TestCaptureFrameRawImageUsesOneJPEGPayload(t *testing.T) {
+	img := image.NewRGBA(image.Rect(0, 0, 5, 3))
+	for i := 0; i < len(img.Pix); i += 4 {
+		img.Pix[i], img.Pix[i+1], img.Pix[i+2], img.Pix[i+3] = byte(i*37), byte(i*53), byte(i*71), 255
+	}
+	frames := make(chan v4l2.Frame, 1)
+	frames <- v4l2.Frame{Image: img, Timestamp: v4l2.Timestamp{Microseconds: 1}, Flags: v4l2.TimestampMonotonic}
+	manager, err := capture.New(capture.Options{Device: "test-capture", Width: 5, Height: 3, MonotonicNow: func() (int64, error) { return 1, nil }, OpenSource: func(context.Context, string, v4l2.Options) (capture.Source, error) {
+		return &metadataCaptureSource{frames: frames, format: v4l2.Format{Width: 5, Height: 3, FourCC: v4l2.PixFmtRGB24}}, nil
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = manager.Close() })
+	server, _, _ := bareServer(t, Options{Capture: manager, ScreenWidth: 5, ScreenHeight: 3})
+	result, err := server.captureFrame(t.Context(), json.RawMessage(`{}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var frame struct {
+		JPEG          []byte `json:"jpeg_b64"`
+		MIMEType      string `json:"mime_type"`
+		Width, Height int
+	}
+	data, err := json.Marshal(result)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(data, &frame); err != nil {
+		t.Fatal(err)
+	}
+	decoded, decodeErr := jpeg.DecodeConfig(bytes.NewReader(frame.JPEG))
+	if frame.MIMEType != "image/jpeg" || frame.Width != 5 || frame.Height != 3 || decodeErr != nil || decoded.Width != 5 || decoded.Height != 3 || bytes.Contains(data, []byte("image_b64")) {
+		t.Fatalf("JPEG wire format changed: %s, %v", data, decodeErr)
+	}
+}
 
 func TestCaptureFrameReturnsTargetDimensionsWithoutDiscovery(t *testing.T) {
 	var encoded bytes.Buffer
@@ -72,6 +115,7 @@ func TestCaptureFrameReturnsTargetDimensionsWithoutDiscovery(t *testing.T) {
 	address, _ := serveForTest(t, server, controller)
 	var frame struct {
 		JPEG            []byte `json:"jpeg_b64"`
+		MIMEType        string `json:"mime_type"`
 		Width           int    `json:"width"`
 		Height          int    `json:"height"`
 		TargetWidth     int    `json:"target_width"`
@@ -82,7 +126,7 @@ func TestCaptureFrameReturnsTargetDimensionsWithoutDiscovery(t *testing.T) {
 	if err := apiclient.New(address).Call(t.Context(), "capture_frame", nil, &frame); err != nil {
 		t.Fatal(err)
 	}
-	if frame.Width != 5 || frame.Height != 3 || frame.TargetWidth != 1920 || frame.TargetHeight != 1080 || !bytes.Equal(frame.JPEG, encoded.Bytes()) {
+	if frame.MIMEType != "image/jpeg" || frame.Width != 5 || frame.Height != 3 || frame.TargetWidth != 1920 || frame.TargetHeight != 1080 || !bytes.Equal(frame.JPEG, encoded.Bytes()) {
 		t.Fatalf("snapshot metadata or JPEG changed: %+v", frame)
 	}
 	if got := discoveries.Load(); got != 0 {

@@ -15,8 +15,8 @@ type screenRegion struct {
 }
 
 type ocrInput struct {
-	Region   *screenRegion `json:"region,omitempty" jsonschema:"Optional OCR region in original screenshot pixels. Must fit entirely inside the captured image; omission analyzes the full screenshot."`
-	Language string        `json:"language,omitempty" jsonschema:"Tesseract language model names, for example eng or eng+swe. Default eng. All requested traineddata files must be installed on the MCP host."`
+	Region   screenRegion `json:"region" jsonschema:"OCR region in original screenshot pixels. Must fit entirely inside the captured image."`
+	Language string       `json:"language,omitempty" jsonschema:"Tesseract language model names, for example eng or eng+swe. Default eng. All requested traineddata files must be installed on the MCP host."`
 }
 
 var ocrLanguagePattern = regexp.MustCompile(`^[A-Za-z0-9_]+([+/][A-Za-z0-9_]+)*$`)

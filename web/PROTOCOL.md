@@ -71,8 +71,8 @@ All multibyte integers are **unsigned little-endian**:
 |8|uint64|Video settings/recovery generation, or audio configuration generation |
 |16|uint64|Shared capture delivery sequence for video, or audio source-block sequence |
 |24|uint64|Capture timestamp in nanoseconds on the server's host monotonic clock, or zero if unavailable |
-|32|uint32|Video source JPEG width; zero for audio |
-|36|uint32|Video source JPEG height; zero for audio |
+|32|uint32|Video source image width; zero for audio |
+|36|uint32|Video source image height; zero for audio |
 |40|uint32|Video crop x; zero for audio |
 |44|uint32|Video crop y; zero for audio |
 |48|uint32|Video crop width; zero for audio |
@@ -108,10 +108,13 @@ sampleFrames×channels samples. Audio block duration is below 200 ms. Its
 source-block sequence identifies dropped blocks; audio configuration generation
 distinguishes stream restarts.
 
-Video payload is the normalized source JPEG. Crop metadata gives the
+Video payload is high-quality JPEG, identified by `FF D8 FF` and decoded with
+the `image/jpeg` MIME type. Unsupported image formats are rejected. Raw capture
+frames are JPEG-encoded once and shared; source JPEG frames pass through unchanged.
+Crop metadata gives the
 visible target area, validated when both target dimensions are explicitly set;
 a full-frame crop represents no border removal. Source
-dimensions describe the JPEG, not the browser canvas or the configured target's
+dimensions describe the encoded image, not the browser canvas or the configured target's
 pixel dimensions.
 
 Video sequences are the capture manager's delivery sequence, shared by web and
@@ -122,15 +125,17 @@ Clients must discard pending image decodes/rendered metadata when a newer
 generation arrives and reject late decode results by generation and sequence.
 
 Video is paced to `web-fps` after each completed write; slow readers skip frames.
-Configuration/media writes have a one-second default deadline. A stalled write
+Configuration and audio writes have a one-second default deadline. With that
+default, video allows one second plus its payload size at 1 MiB/s, bounded to
+33 seconds at the 32 MiB frame limit. A stalled write
 closes that connection without blocking other clients. Queued audio takes
 priority over waiting video. Configuration precedes new-generation samples;
-an in-progress JPEG send is not interrupted.
+an in-progress video send is not interrupted.
 
 Audio buffering is bounded to 200 ms: 100 ms on the server, 50 ms in the browser
 worklet and 50 ms in one acknowledged PCM transfer. Staleness is measured from
 the last sample's capture time, separately from acquisition duration. Obsolete
-generations are discarded before sending. A JPEG send taking at least 100 ms
+generations are discarded before sending. A video send taking at least 100 ms
 resets the server audio backlog. The browser drops new PCM while its transfer
 awaits acknowledgement; ring overflow and oversized blocks discard oldest samples.
 Capture/kernel, WebSocket/TCP and output latency are additional. Source-age

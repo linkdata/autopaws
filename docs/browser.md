@@ -1,9 +1,17 @@
 # Capture and browser viewer
 
-Linux capture uses V4L2 MJPG. Automatic video selection prefers non-webcam names;
+Linux capture uses V4L2, preferring uncompressed formats at the selected resolution
+with MJPEG as a fallback. Automatic video selection prefers non-webcam names;
 automatic audio matches the selected video's USB device. An explicit PCM path
 stays fixed. macOS uses FFmpeg/AVFoundation; Windows uses FFmpeg/DirectShow.
 Both require explicit audio selection and use separate FFmpeg video/audio processes.
+
+Capture preserves native image dimensions and delivers high-quality JPEG to the
+viewer and snapshots. Linux MJPEG input passes through without recompression; raw
+frames and cropped snapshots are JPEG-encoded. Image quality also depends on the
+target output and capture source.
+FFmpeg encodes 4:4:4 JPEG; Go encodes raw Linux frames and cropped snapshots at
+quality 98 with 4:2:0 chroma subsampling.
 
 Cropping is disabled by default, preserving the full capture frame.
 
@@ -33,6 +41,10 @@ sizing and fullscreen controls. Focus loss, view-only mode and stream changes
 release held input. Connections reconnect automatically without replaying input.
 Keyboard Lock depends on browser support; toolbar shortcuts remain available.
 The installable viewer caches no assets or media.
+Fit caps the image at one capture pixel per display pixel and downsizes as needed.
+The **1:1** control uses one capture pixel per display pixel, accounting for browser
+zoom and display pixel density; scroll to inspect areas outside the viewport.
+The viewer drops superseded frames to maintain frame rate.
 
 ## Browser audio
 

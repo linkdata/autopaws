@@ -11,6 +11,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/linkdata/autopaws/hid"
 )
@@ -36,12 +37,13 @@ type Config struct {
 	ScreenWidth          int // Zero uses the negotiated capture width.
 	ScreenHeight         int // Zero uses the negotiated capture height.
 	TargetLayout         string
+	TypingDelayMS        int
 	LayoutsDir           string
 	MouseButtonMode      string
 	MouseMode            string
 	MouseAbsoluteRefresh bool
 	CaptureDevice        string
-	CaptureWidth         int
+	CaptureWidth         int // Both zero select the highest advertised capture resolution.
 	CaptureHeight        int
 	Autocrop             bool
 	WebFPS               int
@@ -56,7 +58,6 @@ func Defaults() Config {
 		API:          "127.0.0.1:9329",
 		SerialBaud:   9600,
 		TargetLayout: "us104", MouseButtonMode: "relative",
-		CaptureWidth: 1920, CaptureHeight: 1080,
 		WebFPS: 20, LogLevel: "info",
 	}
 }
@@ -92,6 +93,9 @@ func (cfg Config) Validate() error {
 	if _, err := hid.LoadLayout(cfg.TargetLayout, cfg.LayoutsDir); err != nil {
 		problems = append(problems, fmt.Errorf("target-layout: %w", err))
 	}
+	if cfg.TypingDelayMS < 0 || cfg.TypingDelayMS > int(hid.MaxDelay/time.Millisecond) {
+		problems = append(problems, errors.New("typing-delay-ms: must be in 0..60000"))
+	}
 	if cfg.MouseButtonMode != "absolute" && cfg.MouseButtonMode != "relative" {
 		problems = append(problems, fmt.Errorf("mouse-button-mode: expected absolute or relative, got %q", cfg.MouseButtonMode))
 	}
@@ -105,8 +109,8 @@ func (cfg Config) Validate() error {
 		name  string
 		value int
 	}{{"capture-width", cfg.CaptureWidth}, {"capture-height", cfg.CaptureHeight}} {
-		if dimension.value <= 0 || uint64(dimension.value) > math.MaxUint32 {
-			problems = append(problems, fmt.Errorf("%s: must be in 1..%d", dimension.name, uint64(math.MaxUint32)))
+		if dimension.value < 0 || uint64(dimension.value) > math.MaxUint32 || dimension.value == 0 && (cfg.CaptureWidth != 0 || cfg.CaptureHeight != 0) {
+			problems = append(problems, fmt.Errorf("%s: both capture dimensions must be zero (automatic) or in 1..%d", dimension.name, uint64(math.MaxUint32)))
 		}
 	}
 	if cfg.WebFPS < 1 || cfg.WebFPS > 120 {

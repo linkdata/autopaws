@@ -108,6 +108,22 @@ test("a one-pixel visible axis maps to zero", () => {
   assert.deepEqual(mapPointer(100, 100, {...rect, height: 0.5}, 100, 100), {x: 4095, y: 0});
 });
 
+test("physical pixel endpoints and their neighbors map correctly across display densities", () => {
+  for (const ratio of [0.8, 1, 1.25, 1.5, 2, 2.5]) {
+    const rect = {left: 12.2, top: 78.3, width: 1280 / ratio, height: 720 / ratio};
+    const lastX = rect.left + rect.width - 1 / ratio;
+    const lastY = rect.top + rect.height - 1 / ratio;
+    assert.deepEqual(mapPointer(lastX, lastY, rect, 1280, 720, ratio), {x: 4095, y: 4095});
+    assert.deepEqual(mapPointer(lastX - 1 / ratio, lastY - 1 / ratio, rect, 1280, 720, ratio),
+      {x: 4092, y: 4089});
+    assert.deepEqual(mapPointer(rect.left + (lastX - rect.left) / 4,
+      rect.top + (lastY - rect.top) / 4, rect, 1280, 720, ratio), {x: 1024, y: 1024});
+  }
+  for (const ratio of [0, -1, NaN, Infinity]) {
+    assert.equal(mapPointer(0, 0, {left: 0, top: 0, width: 100, height: 100}, 100, 100, ratio), null);
+  }
+});
+
 test("coordinate mapping tolerates missing layout without emitting invalid wire numbers", () => {
   const rect = {left: 0, top: 0, width: 100, height: 100};
   for (const args of [
@@ -504,4 +520,11 @@ test("token fragment is decoded and removed from the URL", async () => {
   assert.deepEqual(tokenBootstrap("http://localhost:9330/#token="), {
     token: "", url: "http://localhost:9330/",
   });
+});
+
+test("video signatures accept JPEG and reject unsupported or truncated formats", () => {
+  assert.equal(decodeMediaMessage(media()).mimeType, "image/jpeg");
+  for (const payload of [[255, 216], [137, 80, 78, 71, 13, 10, 26, 10], [71, 73, 70, 56, 57, 97], [0, 1, 2]]) {
+    assert.throws(() => decodeMediaMessage(media({payload})), /unsupported video image format/);
+  }
 });

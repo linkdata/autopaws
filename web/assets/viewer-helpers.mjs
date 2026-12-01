@@ -15,15 +15,17 @@ function validCrop(width, height, crop) {
 }
 
 // Map positions on the displayed, already-cropped canvas to HID coordinates.
-// Its first and last displayed CSS pixel positions map exactly to 0 and 4095.
+// Its first and last displayed pixel positions map exactly to 0 and 4095.
 // Return null while layout has no usable canvas dimensions.
-export function mapPointer(clientX, clientY, rect, visibleWidth, visibleHeight) {
+export function mapPointer(clientX, clientY, rect, visibleWidth, visibleHeight, pixelRatio = 1) {
   if (![clientX, clientY, rect?.left, rect?.top, rect?.width, rect?.height]
     .every(Number.isFinite) || rect.width <= 0 || rect.height <= 0 ||
-    !positiveInteger(visibleWidth) || !positiveInteger(visibleHeight)) return null;
+    !positiveInteger(visibleWidth) || !positiveInteger(visibleHeight) ||
+    !Number.isFinite(pixelRatio) || pixelRatio <= 0) return null;
   const axis = (position, start, size, pixels) => {
-    if (pixels === 1 || size <= 1) return 0;
-    const fraction = Math.min(1, Math.max(0, (position - start) / (size - 1)));
+    const extent = size - 1 / pixelRatio;
+    if (pixels === 1 || extent <= 0) return 0;
+    const fraction = Math.min(1, Math.max(0, (position - start) / extent));
     return Math.round(fraction * 4095);
   };
   return {
@@ -33,7 +35,7 @@ export function mapPointer(clientX, clientY, rect, visibleWidth, visibleHeight) 
 }
 
 // Decode the fixed v1 header without losing uint64 precision. Payload is a view
-// of the supplied buffer; video bytes remain the original JPEG. The audio queue
+// of the supplied buffer; video bytes remain the original encoded image. The audio queue
 // validates PCM length and duration once its negotiated format is known.
 export function decodeMediaMessage(buffer) {
   if (!(buffer instanceof ArrayBuffer) || buffer.byteLength < HEADER_SIZE) {
@@ -68,6 +70,11 @@ export function decodeMediaMessage(buffer) {
       metadata.payload.byteLength === 0 || metadata.sampleFrames !== 0 || metadata.durationNS !== 0) {
       throw new RangeError("invalid video metadata");
     }
+    const payload = metadata.payload;
+    if (payload.length < 3 || payload[0] !== 255 || payload[1] !== 216 || payload[2] !== 255) {
+      throw new RangeError("unsupported video image format");
+    }
+    metadata.mimeType = "image/jpeg";
   } else if (metadata.width !== 0 || metadata.height !== 0 ||
     Object.values(metadata.crop).some(value => value !== 0) || (timestampFlags & 2) !== 0) {
     throw new RangeError("invalid audio metadata");
@@ -80,7 +87,7 @@ function validID(value) {
 }
 
 // begin() is called when a decode is selected, and immediately on arrival of a
-// new generation. Keep that token with the selected JPEG. commit() must succeed
+// new generation. Keep that token with the selected image. commit() must succeed
 // before drawing it. At most one current token exists; no decode queue is kept.
 export function createFrameGuard({onReset = () => {}} = {}) {
   let generation = null;

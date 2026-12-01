@@ -30,6 +30,7 @@ type Device struct {
 	closeOnce  sync.Once
 	closeErr   error
 	format     Format
+	decoder    *pixelDecoder
 	formats    []PixelFormat
 	buffers    [][]byte // gate protects buffers, stopStream and readErr
 	stopStream bool
@@ -38,7 +39,7 @@ type Device struct {
 
 // Open starts a capture stream without acquiring a controlling terminal.
 //
-// It opens path without discovery, verifies streaming capture and MJPG support,
+// It opens path without discovery, verifies streaming capture and supported pixel formats,
 // negotiates the size and maps four buffers (or the driver's actual count).
 // ctx controls startup, not the returned stream lifetime.
 func Open(ctx context.Context, path string, options Options) (*Device, error) {
@@ -46,7 +47,7 @@ func Open(ctx context.Context, path string, options Options) (*Device, error) {
 }
 
 func open(ctx context.Context, path string, options Options, ops operations) (*Device, error) {
-	if options.Width == 0 || options.Height == 0 {
+	if (options.Width == 0) != (options.Height == 0) {
 		return nil, ErrOptions
 	}
 	if err := ctx.Err(); err != nil {
@@ -82,25 +83,11 @@ func (device *Device) setup(ctx context.Context, options Options) error {
 	if err != nil {
 		return err
 	}
-	var mjpg bool
-	for _, format := range device.formats {
-		mjpg = mjpg || format.FourCC == PixFmtMJPEG
+	negotiated, decoder, err := device.negotiate(ctx, options)
+	if err != nil {
+		return err
 	}
-	if !mjpg {
-		return ErrUnsupportedFormat
-	}
-	negotiated := format{Type: bufTypeVideoCapture}
-	negotiated.Pix = pixFormat{Width: options.Width, Height: options.Height, PixelFormat: PixFmtMJPEG}
-	if err := device.control(ctx, vidiocSFmt, unsafe.Pointer(&negotiated)); err != nil {
-		return fmt.Errorf("S_FMT: %w", err)
-	}
-	if negotiated.Pix.PixelFormat != PixFmtMJPEG {
-		return ErrUnsupportedFormat
-	}
-	if negotiated.Pix.Width == 0 || negotiated.Pix.Height == 0 {
-		return fmt.Errorf("negotiated zero dimensions: %w", ErrOptions)
-	}
-	device.format = Format{negotiated.Pix.Width, negotiated.Pix.Height, negotiated.Pix.PixelFormat, negotiated.Pix.BytesPerLine, negotiated.Pix.SizeImage}
+	device.format, device.decoder = sourceFormat(negotiated), decoder
 	requested := requestbuffers{Count: 4, Type: bufTypeVideoCapture, Memory: memoryMmap}
 	if err := device.control(ctx, vidiocReqbufs, unsafe.Pointer(&requested)); err != nil {
 		return fmt.Errorf("REQBUFS: %w", err)
@@ -114,7 +101,8 @@ func (device *Device) setup(ctx context.Context, options Options) error {
 			return fmt.Errorf("QUERYBUF %d: %w", index, err)
 		}
 		if descriptor.Index != index || descriptor.Type != bufTypeVideoCapture || descriptor.Memory != memoryMmap ||
-			descriptor.Length == 0 || uint64(descriptor.Offset)%uint64(os.Getpagesize()) != 0 {
+			descriptor.Length == 0 || uint64(descriptor.Offset)%uint64(os.Getpagesize()) != 0 ||
+			device.decoder != nil && uint64(descriptor.Length) < uint64(device.decoder.required) {
 			return fmt.Errorf("QUERYBUF %d: %w", index, ErrInvalidBuffer)
 		}
 		var mapped []byte
@@ -207,8 +195,8 @@ func (device *Device) acquire(ctx context.Context) error {
 
 func (device *Device) release() { device.gate <- struct{}{} }
 
-// ReadFrame waits for one descriptor-valid MJPG frame, preserving its original
-// compressed bytes. It does not decode JPEGs, apply warm-up sleeps or filter image
+// ReadFrame waits for one descriptor-valid frame, preserving compressed bytes
+// or returning owned raw pixels. It does not apply warm-up sleeps or filter image
 // content. A cancelled read accounts for any dequeued buffer before returning and
 // may be retried; descriptor/ioctl failures are terminal until Close and reopen.
 func (device *Device) ReadFrame(ctx context.Context) (frame Frame, err error) {
@@ -261,13 +249,20 @@ func (device *Device) read(ctx context.Context) (Frame, error) {
 		if descriptor.BytesUsed > uint32(len(device.buffers[descriptor.Index])) {
 			device.readErr = operationError("dequeue bytesused", device.path, ErrInvalidBuffer)
 			err = errors.Join(err, ErrInvalidBuffer)
-		} else if descriptor.Flags&bufFlagError == 0 && descriptor.BytesUsed != 0 && err == nil {
+		} else if descriptor.Flags&bufFlagError == 0 && descriptor.BytesUsed != 0 && err == nil &&
+			(device.decoder == nil || int(descriptor.BytesUsed) >= device.decoder.required) {
 			timestamp := Timestamp{descriptor.Timestamp.Sec, descriptor.Timestamp.Usec}
 			if _, timestampErr := timestamp.Nanoseconds(); timestampErr != nil {
 				device.readErr = operationError("dequeue timestamp", device.path, timestampErr)
 				err = timestampErr
 			} else {
-				frame = Frame{bytes.Clone(device.buffers[descriptor.Index][:descriptor.BytesUsed]), timestamp, descriptor.Flags, descriptor.Sequence}
+				frame = Frame{Timestamp: timestamp, Flags: descriptor.Flags, Sequence: descriptor.Sequence}
+				data := device.buffers[descriptor.Index][:descriptor.BytesUsed]
+				if device.decoder == nil {
+					frame.Data = bytes.Clone(data)
+				} else {
+					frame.Image, err = device.decoder.pixels(data)
+				}
 			}
 		}
 		// Once DQBUF succeeded, cancellation must not skip returning a known
@@ -281,7 +276,7 @@ func (device *Device) read(ctx context.Context) (Frame, error) {
 		if err != nil {
 			return Frame{}, err
 		}
-		if frame.Data != nil {
+		if frame.Data != nil || frame.Image != nil {
 			return frame, nil
 		}
 	}

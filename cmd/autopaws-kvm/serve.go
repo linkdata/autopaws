@@ -145,6 +145,7 @@ func serveWith(ctx context.Context, cfg config.Config, output io.Writer, factori
 			SerialDevice: cfg.SerialDevice, SerialBaud: cfg.SerialBaud,
 			ScreenWidth: cfg.ScreenWidth, ScreenHeight: cfg.ScreenHeight,
 			KeyboardLayout: cfg.TargetLayout, LayoutsDir: cfg.LayoutsDir, ButtonMode: cfg.MouseButtonMode,
+			TypingDelay:     time.Duration(cfg.TypingDelayMS) * time.Millisecond,
 			AbsoluteRefresh: cfg.MouseAbsoluteRefresh,
 			Adapter:         controller,
 			Logger:          logger, KeyLogger: keys,

@@ -187,7 +187,7 @@ func (browser *Browser) Scroll(ctx context.Context, amount int) error {
 	})
 }
 
-// Shortcut presses a physical-key chord for 10ms and restores prior held input.
+// Shortcut presses a physical-key chord and restores prior held input.
 //
 // The complete chord is validated and sent as one action.
 func (browser *Browser) Shortcut(ctx context.Context, codes []string) error {
@@ -222,9 +222,6 @@ func (browser *Browser) Shortcut(ctx context.Context, codes []string) error {
 			return fmt.Errorf("%w: browser shortcut exceeds six held keys", ErrKeycode)
 		}
 		if err := browser.keyboard(current, previousModifier|modifiers, combined); err != nil {
-			return err
-		}
-		if err := wait(current.ctx, 10*time.Millisecond); err != nil {
 			return err
 		}
 		return browser.keyboard(current, previousModifier, previousKeys)
