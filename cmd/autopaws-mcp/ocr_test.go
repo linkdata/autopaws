@@ -9,6 +9,7 @@ import (
 	"image"
 	"image/color"
 	"image/jpeg"
+	"image/png"
 	"io"
 	"math"
 	"os"
@@ -24,6 +25,10 @@ import (
 // is exercised on Windows as well as Unix without a shell script dependency.
 func TestMain(m *testing.M) {
 	if mode := os.Getenv("AUTOPAWS_OCR_TEST_HELPER"); mode != "" {
+		if mode == "keyboard" {
+			keyboardOCRTestHelper()
+			return
+		}
 		language := os.Getenv("AUTOPAWS_OCR_EXPECT_LANGUAGE")
 		if language == "" {
 			language = "eng"
@@ -172,9 +177,69 @@ func TestOCRPostprocessing(t *testing.T) {
 	}
 }
 
+func TestOCRRGBPNGAndLuminance(t *testing.T) {
+	img := image.NewNRGBA(image.Rect(0, 0, 2, 2))
+	for i, pixel := range []color.NRGBA{{255, 0, 0, 255}, {0, 255, 0, 255}, {0, 0, 255, 255}, {255, 255, 255, 255}} {
+		img.SetNRGBA(i%2, i/2, pixel)
+	}
+	var encoded bytes.Buffer
+	if err := png.Encode(&encoded, img); err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := png.Decode(bytes.NewReader(encoded.Bytes()))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pgm, err := preparePGM(decoded)
+	if err != nil {
+		t.Fatal(err)
+	}
+	width, height, pixels := pgmPixels(t, pgm)
+	want := []byte{179, 179, 105, 105, 179, 179, 105, 105, 226, 226, 0, 0, 226, 226, 0, 0}
+	if width != 4 || height != 4 || !bytes.Equal(pixels, want) {
+		t.Fatalf("RGB PNG luminance/scaling=%dx%d %v", width, height, pixels)
+	}
+	path := fakeTesseract(t, "success")
+	if _, err := extractOCR(t.Context(), path, encoded.Bytes(), ocrInput{Region: screenRegion{Width: 2, Height: 2}}); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestOCRRGBFastPathsMatchGrayModelForAlphaAndSubimages(t *testing.T) {
+	bounds := image.Rect(-7, 3, 61, 99)
+	crop := image.Rect(-5, 5, 59, 97)
+	rgba, nrgba := image.NewRGBA(bounds), image.NewNRGBA(bounds)
+	values := []byte{0, 1, 17, 63, 127, 128, 200, 254, 255}
+	alphas := []byte{0, 1, 2, 63, 127, 128, 254, 255}
+	for y := crop.Min.Y; y < crop.Max.Y; y++ {
+		for x := crop.Min.X; x < crop.Max.X; x++ {
+			i := (y-crop.Min.Y)*crop.Dx() + x - crop.Min.X
+			r, g, b, a := values[i%9], values[i/9%9], values[i/81%9], alphas[i/729%8]
+			rgba.SetRGBA(x, y, color.RGBA{R: r, G: g, B: b, A: a})
+			nrgba.SetNRGBA(x, y, color.NRGBA{R: r, G: g, B: b, A: a})
+		}
+	}
+	for name, img := range map[string]image.Image{"RGBA": rgba.SubImage(crop), "NRGBA": nrgba.SubImage(crop)} {
+		t.Run(name, func(t *testing.T) {
+			got, err := preparePGM(img)
+			if err != nil {
+				t.Fatal(err)
+			}
+			// The wrapper selects the standard At/GrayModel reference path.
+			want, err := preparePGM(struct{ image.Image }{img})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !bytes.Equal(got, want) {
+				t.Fatal("RGB fast path differs from standard GrayModel")
+			}
+		})
+	}
+}
+
 func TestOCRExecAndJPEGFailures(t *testing.T) {
 	path := fakeTesseract(t, "success")
-	text, err := extractOCR(t.Context(), path, unitJPEG(t), ocrInput{})
+	text, err := extractOCR(t.Context(), path, unitJPEG(t), ocrInput{Region: screenRegion{Width: 5, Height: 3}})
 	if err != nil || text != "result line\n\n\nsecond line" {
 		t.Fatalf("OCR output=%q error%v", text, err)
 	}
@@ -182,7 +247,7 @@ func TestOCRExecAndJPEGFailures(t *testing.T) {
 	if err := jpeg.Encode(&grayscale, image.NewGray(image.Rect(0, 0, 8, 8)), nil); err != nil {
 		t.Fatal(err)
 	}
-	if text, err := extractOCR(t.Context(), path, grayscale.Bytes(), ocrInput{}); err != nil || text != "result line\n\n\nsecond line" {
+	if text, err := extractOCR(t.Context(), path, grayscale.Bytes(), ocrInput{Region: screenRegion{Width: 8, Height: 8}}); err != nil || text != "result line\n\n\nsecond line" {
 		t.Fatalf("grayscale JPEG OCR=%q,%v", text, err)
 	}
 	for _, data := range [][]byte{nil, []byte("not a JPEG")} {
@@ -194,7 +259,7 @@ func TestOCRExecAndJPEGFailures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := extractOCR(t.Context(), path, cmyk, ocrInput{}); err == nil || !strings.Contains(err.Error(), "color model") {
+	if _, err := extractOCR(t.Context(), path, cmyk, ocrInput{Region: screenRegion{Width: 1, Height: 1}}); err == nil || !strings.Contains(err.Error(), "color model") {
 		t.Fatalf("CMYK JPEG=%v", err)
 	}
 	fakeTesseract(t, "fail")
@@ -203,7 +268,7 @@ func TestOCRExecAndJPEGFailures(t *testing.T) {
 	if !errors.As(err, &exited) || exited.ExitCode() != 17 || !strings.Contains(err.Error(), "fake Tesseract failure") {
 		t.Fatalf("execution failure lost=%v", err)
 	}
-	_, err = extractOCR(t.Context(), path, unitJPEG(t), ocrInput{})
+	_, err = extractOCR(t.Context(), path, unitJPEG(t), ocrInput{Region: screenRegion{Width: 5, Height: 3}})
 	if !errors.As(err, &exited) {
 		t.Fatalf("extract suppressed subprocess failure=%v", err)
 	}

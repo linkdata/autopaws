@@ -166,13 +166,13 @@ func TestClientServerM1RoundTrips(t *testing.T) {
 		frames                       [][]byte
 	}{
 		{"ping", "ping", `{}`, `{"pong":true}`, nil},
-		{"text", "type_text", `{"text":"a{enter}","char_delay_ms":0,"raw":false}`, `{"chars_typed":8}`, [][]byte{
+		{"text", "type_text", `{"text":"a{enter}","raw":false}`, `{"chars_typed":8}`, [][]byte{
 			ch9329.Keyboard(0, 4), release, ch9329.Keyboard(0, 0x28), release,
 		}},
-		{"raw_text", "type_text", `{"text":"{a}","char_delay_ms":0,"raw":true}`, `{"chars_typed":3}`, [][]byte{
+		{"raw_text", "type_text", `{"text":"{a}","raw":true}`, `{"chars_typed":3}`, [][]byte{
 			ch9329.Keyboard(2, 0x2f), release, ch9329.Keyboard(0, 4), release, ch9329.Keyboard(2, 0x30), release,
 		}},
-		{"empty_text", "type_text", `{"text":"","char_delay_ms":null,"raw":null}`, `{"chars_typed":0}`, nil},
+		{"empty_text", "type_text", `{"text":"","raw":null}`, `{"chars_typed":0}`, nil},
 		{"key", "send_key", `{"key":"a","modifiers":["ctrl"]}`, `{"sent":true}`, [][]byte{ch9329.Keyboard(1, 4), release}},
 		{"sequence", "send_key_sequence", `{"steps":[{"key":"a","modifiers":["shift"],"delay_ms":0},{"key":"enter"}],"default_delay_ms":0}`, `{"steps_sent":2}`, [][]byte{
 			ch9329.Keyboard(2, 4), release, ch9329.Keyboard(0, 0x28), release,
@@ -274,10 +274,8 @@ func TestClientServerRejectsInvalidInputBeforePreparing(t *testing.T) {
 		{"null_text", "type_text", `{"text":null}`, apiwire.ErrInvalidParams},
 		{"numeric_text", "type_text", `{"text":7}`, apiwire.ErrInvalidParams},
 		{"late_unsupported_text", "type_text", `{"text":"ab🙂"}`, apiwire.ErrUnsupported},
-		{"negative_char_delay", "type_text", `{"text":"a","char_delay_ms":-1}`, apiwire.ErrInvalidParams},
-		{"large_char_delay", "type_text", `{"text":"a","char_delay_ms":60001}`, apiwire.ErrInvalidParams},
-		{"float_char_delay", "type_text", `{"text":"a","char_delay_ms":1.0}`, apiwire.ErrInvalidParams},
-		{"overflow_char_delay", "type_text", `{"text":"a","char_delay_ms":9223372036854775808}`, apiwire.ErrInvalidParams},
+		{"removed_char_delay", "type_text", `{"text":"a","char_delay_ms":0}`, apiwire.ErrInvalidParams},
+		{"removed_null_char_delay", "type_text", `{"text":"a","char_delay_ms":null}`, apiwire.ErrInvalidParams},
 		{"wrong_raw_type", "type_text", `{"text":"a","raw":1}`, apiwire.ErrInvalidParams},
 		{"missing_key", "send_key", `{}`, apiwire.ErrInvalidParams},
 		{"null_key", "send_key", `{"key":null}`, apiwire.ErrInvalidParams},
@@ -345,7 +343,7 @@ func TestClientServerActionsShareTheControllerGate(t *testing.T) {
 		method, params string
 		frames         [][]byte
 	}{
-		{"type_text", `{"text":"ab","char_delay_ms":0}`, [][]byte{ch9329.Keyboard(0, 4), release, ch9329.Keyboard(0, 5), release}},
+		{"type_text", `{"text":"ab"}`, [][]byte{ch9329.Keyboard(0, 4), release, ch9329.Keyboard(0, 5), release}},
 		{"send_key_sequence", `{"steps":[{"key":"a"},{"key":"b"}],"default_delay_ms":0}`, [][]byte{ch9329.Keyboard(0, 4), release, ch9329.Keyboard(0, 5), release}},
 		{"mouse_drag", `{"start_x":0,"start_y":0,"end_x":1919,"end_y":1079}`, [][]byte{
 			ch9329.MouseAbsolute(0, 0, 1, 0), ch9329.MouseAbsolute(0, 0, 0, 0), ch9329.MouseRelative(1, 0, 0, 0), ch9329.MouseAbsolute(0, 4095, 4095, 0),
@@ -432,7 +430,7 @@ func TestClientCancellationReleasesBeforeNextAction(t *testing.T) {
 	defer cancel()
 	canceled := make(chan error, 1)
 	go func() {
-		canceled <- fixture.client.Call(ctx, "type_text", json.RawMessage(`{"text":"ab","char_delay_ms":0}`), nil)
+		canceled <- fixture.client.Call(ctx, "type_text", json.RawMessage(`{"text":"ab"}`), nil)
 	}()
 	receive(t, pressed)
 	cancel()

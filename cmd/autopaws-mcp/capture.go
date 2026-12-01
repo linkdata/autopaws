@@ -8,12 +8,20 @@ import (
 	"fmt"
 	"image/jpeg"
 
+	"github.com/linkdata/autopaws/v4l2"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
 type capturedScreen struct {
-	jpeg       []byte
+	data       []byte
 	dimensions screenDimensions
+}
+
+func validateJPEG(data []byte) error {
+	if !bytes.HasPrefix(data, []byte{0xff, 0xd8, 0xff}) {
+		return errors.New("captured image is not JPEG")
+	}
+	return nil
 }
 
 // capture validates and optionally logs a frame, without changing screenshot
@@ -21,6 +29,7 @@ type capturedScreen struct {
 func (owner *toolServer) capture(ctx context.Context, tool string) (capturedScreen, error) {
 	var frame struct {
 		JPEG            []byte          `json:"jpeg_b64"`
+		MIMEType        string          `json:"mime_type"`
 		Width           int             `json:"width"`
 		Height          int             `json:"height"`
 		TargetWidth     json.RawMessage `json:"target_width"`
@@ -33,12 +42,25 @@ func (owner *toolServer) capture(ctx context.Context, tool string) (capturedScre
 	if frame.Width <= 0 || frame.Height <= 0 {
 		return capturedScreen{}, errors.New("capture returned invalid image dimensions")
 	}
-	image, err := jpeg.DecodeConfig(bytes.NewReader(frame.JPEG))
-	if err != nil {
-		return capturedScreen{}, fmt.Errorf("invalid captured JPEG: %w", err)
+	if frame.Width > v4l2.MaxImagePixels/frame.Height {
+		return capturedScreen{}, errors.New("captured image exceeds 64 megapixels")
 	}
-	if image.Width != frame.Width || image.Height != frame.Height {
-		return capturedScreen{}, errors.New("captured JPEG dimensions do not match capture metadata")
+	data := frame.JPEG
+	if len(data) > v4l2.MaxImageBytes {
+		return capturedScreen{}, errors.New("captured image exceeds 32 MiB")
+	}
+	if err := validateJPEG(data); err != nil {
+		return capturedScreen{}, err
+	}
+	if frame.MIMEType != "" && frame.MIMEType != "image/jpeg" {
+		return capturedScreen{}, errors.New("captured image MIME type does not match its payload")
+	}
+	config, err := jpeg.DecodeConfig(bytes.NewReader(data))
+	if err != nil {
+		return capturedScreen{}, fmt.Errorf("invalid captured image: %w", err)
+	}
+	if config.Width != frame.Width || config.Height != frame.Height {
+		return capturedScreen{}, errors.New("captured image dimensions do not match capture metadata")
 	}
 	var targetWidth, targetHeight int
 	if len(frame.TargetWidth) == 0 && len(frame.TargetHeight) == 0 {
@@ -64,11 +86,11 @@ func (owner *toolServer) capture(ctx context.Context, tool string) (capturedScre
 		return capturedScreen{}, err
 	}
 	if owner.options.CaptureLogDir != "" {
-		if err := writeCaptureLog(owner.options.CaptureLogDir, tool, frame.JPEG); err != nil {
+		if err := writeCaptureLog(owner.options.CaptureLogDir, tool, data); err != nil {
 			return capturedScreen{}, err
 		}
 	}
-	return capturedScreen{jpeg: frame.JPEG, dimensions: screenDimensions{frame.Width, frame.Height, targetWidth, targetHeight, frame.MappingRevision}}, nil
+	return capturedScreen{data: data, dimensions: screenDimensions{frame.Width, frame.Height, targetWidth, targetHeight, frame.MappingRevision}}, nil
 }
 
 func (owner *toolServer) captureScreen(ctx context.Context, request *mcp.CallToolRequest, _ struct{}) (*mcp.CallToolResult, error) {
@@ -82,7 +104,7 @@ func (owner *toolServer) captureScreen(ctx context.Context, request *mcp.CallToo
 		return nil, err
 	}
 	return &mcp.CallToolResult{Content: []mcp.Content{
-		&mcp.ImageContent{Data: frame.jpeg, MIMEType: "image/jpeg"},
+		&mcp.ImageContent{Data: frame.data, MIMEType: "image/jpeg"},
 		&mcp.TextContent{Text: fmt.Sprintf("Screenshot: %dx%d pixels. Absolute mouse coordinates use this image.", frame.dimensions.width, frame.dimensions.height)},
 	}}, nil
 }

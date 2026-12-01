@@ -104,9 +104,8 @@ func (server *Server) listKeyboardLayouts(_ context.Context, data json.RawMessag
 
 func (server *Server) typeText(ctx context.Context, data json.RawMessage) (any, error) {
 	var request struct {
-		Text      *string `json:"text"`
-		CharDelay *int64  `json:"char_delay_ms"`
-		Raw       bool    `json:"raw"`
+		Text *string `json:"text"`
+		Raw  bool    `json:"raw"`
 	}
 	if err := params(data, &request); err != nil {
 		return nil, err
@@ -114,14 +113,10 @@ func (server *Server) typeText(ctx context.Context, data json.RawMessage) (any, 
 	if request.Text == nil {
 		return nil, required("text")
 	}
-	delay, err := milliseconds(request.CharDelay)
-	if err != nil {
-		return nil, err
-	}
 	if server.options.KeyLogger != nil {
 		server.options.KeyLogger.Debug("API typed text", "text", *request.Text, "raw", request.Raw)
 	}
-	if err := server.keyboard.TypeText(ctx, *request.Text, hid.TypeOptions{Raw: request.Raw, CharDelay: delay}); err != nil {
+	if err := server.keyboard.TypeText(ctx, *request.Text, hid.TypeOptions{Raw: request.Raw, CharDelay: &server.options.TypingDelay}); err != nil {
 		return nil, err
 	}
 	return map[string]int{"chars_typed": utf8.RuneCountInString(*request.Text)}, nil

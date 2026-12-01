@@ -8,7 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"image/jpeg"
+	"image"
 	"io"
 	"net/http"
 	"slices"
@@ -23,7 +23,7 @@ import (
 
 func waitFrameReply(output any, frame sdkCapture) error {
 	return unitAssign(output, map[string]any{
-		"jpeg_b64": frame.jpeg, "width": frame.width, "height": frame.height,
+		"jpeg_b64": frame.jpeg, "mime_type": "image/jpeg", "width": frame.width, "height": frame.height,
 		"target_width": frame.targetWidth, "target_height": frame.targetHigh,
 	})
 }
@@ -41,7 +41,12 @@ func waitCheckedImage(t *testing.T, request *http.Request) []byte {
 		t.Errorf("invalid vision request: %+v, %v", body, err)
 		return nil
 	}
-	data, err := base64.StdEncoding.DecodeString(strings.TrimPrefix(body.Messages[0].Content[1].ImageURL["url"], "data:image/jpeg;base64,"))
+	encoded, ok := strings.CutPrefix(body.Messages[0].Content[1].ImageURL["url"], "data:image/jpeg;base64,")
+	if !ok {
+		t.Error("vision request did not contain a JPEG data URL")
+		return nil
+	}
+	data, err := base64.StdEncoding.DecodeString(encoded)
 	if err != nil {
 		t.Error(err)
 	}
@@ -60,8 +65,9 @@ func waitReadReport(t *testing.T, result *mcp.CallToolResult) (observationResult
 	var image []byte
 	for _, content := range result.Content {
 		if part, ok := content.(*mcp.ImageContent); ok {
-			if image != nil || part.MIMEType != "image/jpeg" {
-				t.Fatal("observation must return at most one JPEG")
+			err := validateJPEG(part.Data)
+			if image != nil || err != nil || part.MIMEType != "image/jpeg" {
+				t.Fatal("observation must return at most one image with its correct MIME type")
 			}
 			image = part.Data
 		}
@@ -73,7 +79,7 @@ func waitAssertFrame(t *testing.T, report observationResult, returned []byte, fr
 	t.Helper()
 	digest := sha256.Sum256(frame.jpeg)
 	if !bytes.Equal(returned, frame.jpeg) || report.Frame == nil || report.Frame.ID == "" || report.Frame.SHA256 != hex.EncodeToString(digest[:]) || report.Frame.ImageWidth != frame.width || report.Frame.ImageHeight != frame.height || report.Frame.AgeMS < 0 {
-		t.Fatalf("checked frame metadata/image mismatch: %+v", report.Frame)
+		t.Fatalf("returned frame metadata/image mismatch: %+v", report.Frame)
 	}
 }
 
@@ -181,7 +187,7 @@ func TestWaitValidationSendsNoInput(t *testing.T) {
 	}
 }
 
-func TestWaitReturnsFirstPositiveImageAndCommitsItsCoordinates(t *testing.T) {
+func TestWaitRefreshesAfterPositiveInferenceAndCommitsReturnedCoordinates(t *testing.T) {
 	for _, test := range []struct {
 		name               string
 		falseFirst, resize bool
@@ -194,6 +200,7 @@ func TestWaitReturnsFirstPositiveImageAndCommitsItsCoordinates(t *testing.T) {
 			if test.resize {
 				frames[0] = sdkCapture{jpeg: sdkJPEG(t, 128, 72), width: 128, height: 72, targetWidth: 1920, targetHigh: 1080}
 			}
+			fresh := sdkCapture{jpeg: sdkJPEG(t, 11, 8), width: 11, height: 8, targetWidth: 31, targetHigh: 25}
 			var checks atomic.Int32
 			vision := testVisionClient(t, func(writer http.ResponseWriter, request *http.Request) {
 				index := int(checks.Add(1)) - 1
@@ -204,7 +211,7 @@ func TestWaitReturnsFirstPositiveImageAndCommitsItsCoordinates(t *testing.T) {
 				}
 				checked := waitCheckedImage(t, request)
 				if test.resize {
-					config, err := jpeg.DecodeConfig(bytes.NewReader(checked))
+					config, _, err := image.DecodeConfig(bytes.NewReader(checked))
 					if err != nil || config.Width != 64 || config.Height != 36 {
 						t.Errorf("model image = %+v, %v", config, err)
 					}
@@ -212,6 +219,7 @@ func TestWaitReturnsFirstPositiveImageAndCommitsItsCoordinates(t *testing.T) {
 					t.Error("model checked a different image")
 				}
 				if index == len(frames)-1 {
+					time.Sleep(25 * time.Millisecond)
 					writeVisionResult(t, writer, `{"satisfied":true}`)
 				} else {
 					writeVisionResult(t, writer, `{"satisfied":false}`)
@@ -224,9 +232,15 @@ func TestWaitReturnsFirstPositiveImageAndCommitsItsCoordinates(t *testing.T) {
 			caller := unitCaller(func(_ context.Context, method string, input, output any) error {
 				if method == "capture_frame" {
 					index := int(captures.Add(1)) - 1
-					if inputs.Load() == 0 || index >= len(frames) {
+					if inputs.Load() == 0 || index > len(frames) {
 						t.Error("capture was not a fresh post-input candidate")
 						return context.Canceled
+					}
+					if index == len(frames) {
+						if checks.Load() != int32(len(frames)) {
+							t.Error("refresh happened before inference completed")
+						}
+						return waitFrameReply(output, fresh)
 					}
 					return waitFrameReply(output, frames[index])
 				}
@@ -242,8 +256,7 @@ func TestWaitReturnsFirstPositiveImageAndCommitsItsCoordinates(t *testing.T) {
 					if err := json.Unmarshal(encoded, &point); err != nil {
 						return err
 					}
-					last := frames[len(frames)-1]
-					if point.X != last.targetWidth-1 || point.Y != last.targetHigh-1 {
+					if point.X != fresh.targetWidth-1 || point.Y != fresh.targetHigh-1 {
 						t.Errorf("committed coordinate mapping = %+v", point)
 					}
 				}
@@ -256,9 +269,15 @@ func TestWaitReturnsFirstPositiveImageAndCommitsItsCoordinates(t *testing.T) {
 			if !report.Input.Sent || string(report.Input.Result) != `{"sent":true}` || report.Observation.Status != "condition_met" || report.Predicate.Satisfied == nil || !*report.Predicate.Satisfied || report.Predicate.Evaluations != len(frames) || checks.Load() != int32(len(frames)) {
 				t.Fatalf("positive observation = %+v", report)
 			}
+			waitAssertFrame(t, report, image, fresh)
+			checked := report
+			checked.Frame = report.Predicate.Frame
 			last := frames[len(frames)-1]
-			waitAssertFrame(t, report, image, last)
-			sdkTool(t, session, "mouse_move", map[string]any{"x": last.width - 1, "y": last.height - 1}, false)
+			waitAssertFrame(t, checked, last.jpeg, last)
+			if captures.Load() != int32(len(frames)+1) || report.Frame.ID == report.Predicate.Frame.ID || report.Predicate.Frame.AgeMS < 25 || report.Predicate.Frame.AgeMS <= report.Frame.AgeMS {
+				t.Fatalf("refresh did not separate returned image from earlier predicate: %+v, captures=%d", report, captures.Load())
+			}
+			sdkTool(t, session, "mouse_move", map[string]any{"x": fresh.width - 1, "y": fresh.height - 1}, false)
 		})
 	}
 }
@@ -351,6 +370,9 @@ func TestWaitTimeoutPreservesInputAndLastCheckedFrame(t *testing.T) {
 		t.Fatalf("timeout lost successful input or checked predicate: %+v", report)
 	}
 	waitAssertFrame(t, report, image, first)
+	if report.Predicate.Frame == nil || report.Frame.ID != report.Predicate.Frame.ID || captures.Load() != 2 {
+		t.Fatalf("expired budget refreshed instead of returning the checked fallback: %+v, captures=%d", report, captures.Load())
+	}
 	<-canceled
 	// The canceled second check must not establish the newer frame's coordinates.
 	sdkTool(t, session, "mouse_move", map[string]any{"x": 6, "y": 3}, true)
@@ -636,6 +658,37 @@ func (reader waitDeadlineReader) Read(data []byte) (int, error) {
 	return reader.Reader.Read(data)
 }
 
+func TestWaitAppliesObservationBudgetToCapture(t *testing.T) {
+	for name, explicit := range map[string]bool{"default": false, "explicit": true} {
+		t.Run(name, func(t *testing.T) {
+			budget := 15 * time.Second
+			args := map[string]any{"key": "enter", "wait_for": "condition"}
+			if explicit {
+				budget = 12 * time.Second
+				args["wait_timeout_ms"] = 12000
+			}
+			var inputs, captures atomic.Int32
+			caller := unitCaller(func(ctx context.Context, method string, _, output any) error {
+				if method != "capture_frame" {
+					inputs.Add(1)
+					return unitAssign(output, map[string]bool{"sent": true})
+				}
+				captures.Add(1)
+				deadline, ok := ctx.Deadline()
+				if remaining := time.Until(deadline); !ok || remaining > budget || remaining < budget-time.Second {
+					t.Errorf("capture observation budget = %v, has deadline = %t; want %v", remaining, ok, budget)
+				}
+				return errors.New("fixture capture stopped")
+			})
+			session := sdkConnect(t, newServer(t.Context(), mcpOptions{Vision: &visionClient{}}, caller))
+			report, _ := waitReadReport(t, sdkTool(t, session, "send_key", args, false))
+			if !report.Input.Sent || report.Observation.Status != "capture_error" || inputs.Load() != 1 || captures.Load() != 1 {
+				t.Fatalf("observation lost/replayed input or retried capture: %+v; inputs=%d captures=%d", report, inputs.Load(), captures.Load())
+			}
+		})
+	}
+}
+
 func TestWaitRejectsPositiveResponseAfterObservationDeadline(t *testing.T) {
 	vision := &visionClient{model: "fixture-model", endpoint: "http://fixture.invalid/chat/completions", maxWidth: 960}
 	vision.http = &http.Client{Transport: waitRoundTripFunc(func(request *http.Request) (*http.Response, error) {
@@ -656,6 +709,146 @@ func TestWaitRejectsPositiveResponseAfterObservationDeadline(t *testing.T) {
 	report, image := waitReadReport(t, sdkTool(t, session, "send_key", map[string]any{"key": "enter", "wait_for": "condition", "wait_timeout_ms": 50}, false))
 	if !report.Input.Sent || report.Observation.Status != "timeout" || report.Predicate.Evaluations != 1 || report.Predicate.Satisfied != nil || report.Frame != nil || image != nil {
 		t.Fatalf("late positive response was accepted: %+v", report)
+	}
+}
+
+func TestWaitRefreshFailureReturnsCheckedFallback(t *testing.T) {
+	for _, deadline := range []bool{false, true} {
+		name := "capture error"
+		if deadline {
+			name = "remaining budget expires"
+		}
+		t.Run(name, func(t *testing.T) {
+			frame := sdkCapture{jpeg: unitJPEG(t), width: 5, height: 3, targetWidth: 9, targetHigh: 7}
+			var captures, checks atomic.Int32
+			vision := testVisionClient(t, func(writer http.ResponseWriter, request *http.Request) {
+				if !bytes.Equal(waitCheckedImage(t, request), frame.jpeg) {
+					t.Error("helper did not receive the earlier screenshot")
+				}
+				checks.Add(1)
+				time.Sleep(30 * time.Millisecond)
+				writeVisionResult(t, writer, `{"satisfied":true}`)
+			})
+			state := &screenState{}
+			owner := &toolServer{options: mcpOptions{Vision: vision}, sessions: map[*mcp.ServerSession]*screenState{nil: state}, instance: "fixture"}
+			const budgetMS = int64(150)
+			owner.caller = unitCaller(func(ctx context.Context, method string, _, output any) error {
+				if method != "capture_frame" {
+					t.Fatalf("unexpected method %s", method)
+				}
+				if captures.Add(1) == 1 {
+					return waitFrameReply(output, frame)
+				}
+				end, ok := ctx.Deadline()
+				if !ok || time.Until(end) > (time.Duration(budgetMS)-20)*time.Millisecond {
+					t.Error("refresh did not use the budget remaining after inference")
+				}
+				if deadline {
+					<-ctx.Done()
+					return ctx.Err()
+				}
+				return errors.New("fixture refresh unavailable")
+			})
+			condition, budget := "condition", budgetMS
+			started := time.Now()
+			result, _, err := owner.observe(t.Context(), &mcp.CallToolRequest{}, waitInput{WaitFor: &condition, WaitTimeoutMS: &budget}, textResult(`{"sent":true}`), 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+			report, image := waitReadReport(t, result)
+			waitAssertFrame(t, report, image, frame)
+			if report.Observation.Status != "capture_error" || !strings.Contains(report.Observation.Detail, "refresh screenshot:") || report.Predicate.Satisfied == nil || !*report.Predicate.Satisfied || report.Predicate.Frame == nil || report.Frame.ID != report.Predicate.Frame.ID || captures.Load() != 2 || checks.Load() != 1 {
+				t.Fatalf("refresh failure lost checked fallback or repeated work: %+v, captures=%d checks=%d", report, captures.Load(), checks.Load())
+			}
+			if elapsed := time.Since(started); elapsed > time.Second {
+				t.Fatalf("refresh exceeded the observation budget: %s", elapsed)
+			}
+			if got, err := state.snapshot(); err != nil || got != (screenDimensions{5, 3, 9, 7, nil}) {
+				t.Fatalf("fallback coordinates = %+v, %v", got, err)
+			}
+		})
+	}
+}
+
+func TestWaitCancellationAndCaptureChangeDuringRefresh(t *testing.T) {
+	for _, canceled := range []bool{true, false} {
+		name := "capture setting changed"
+		if canceled {
+			name = "parent canceled"
+		}
+		t.Run(name, func(t *testing.T) {
+			checked := sdkCapture{jpeg: unitJPEG(t), width: 5, height: 3, targetWidth: 9, targetHigh: 7}
+			fresh := sdkCapture{jpeg: sdkJPEG(t, 11, 8), width: 11, height: 8, targetWidth: 31, targetHigh: 25}
+			var captures, checks atomic.Int32
+			vision := testVisionClient(t, func(writer http.ResponseWriter, request *http.Request) {
+				_, _ = io.Copy(io.Discard, request.Body)
+				checks.Add(1)
+				writeVisionResult(t, writer, `{"satisfied":true}`)
+			})
+			prior := screenDimensions{3, 2, 6, 4, nil}
+			state := &screenState{dimensions: prior}
+			owner := &toolServer{options: mcpOptions{Vision: vision}, sessions: map[*mcp.ServerSession]*screenState{nil: state}, instance: "fixture"}
+			entered, release := make(chan struct{}), make(chan struct{})
+			unblock := sync.OnceFunc(func() { close(release) })
+			t.Cleanup(unblock)
+			owner.caller = unitCaller(func(ctx context.Context, method string, _, output any) error {
+				if method != "capture_frame" {
+					t.Fatalf("unexpected method %s", method)
+				}
+				if captures.Add(1) == 1 {
+					return waitFrameReply(output, checked)
+				}
+				close(entered)
+				select {
+				case <-ctx.Done():
+					return ctx.Err()
+				case <-release:
+					return waitFrameReply(output, fresh)
+				}
+			})
+			type outcome struct {
+				result *mcp.CallToolResult
+				err    error
+			}
+			ctx, cancel := context.WithCancel(t.Context())
+			defer cancel()
+			done := make(chan outcome, 1)
+			go func() {
+				condition := "condition"
+				result, _, err := owner.observe(ctx, &mcp.CallToolRequest{}, waitInput{WaitFor: &condition}, textResult(`{"sent":true}`), 0)
+				done <- outcome{result, err}
+			}()
+			sdkReceive(t, entered)
+			if canceled {
+				cancel()
+			} else {
+				state.invalidate()
+				unblock()
+			}
+			finished := sdkReceive(t, done)
+			if canceled {
+				if !errors.Is(finished.err, context.Canceled) || finished.result != nil {
+					t.Fatalf("canceled refresh returned an image: %+v, %v", finished.result, finished.err)
+				}
+				if got, err := state.snapshot(); err != nil || got != prior {
+					t.Fatalf("canceled refresh changed prior coordinates: %+v, %v", got, err)
+				}
+			} else {
+				if finished.err != nil {
+					t.Fatal(finished.err)
+				}
+				report, image := waitReadReport(t, finished.result)
+				if report.Observation.Status != "capture_changed" || report.Frame != nil || report.Predicate.Frame != nil || report.Predicate.Satisfied != nil || image != nil {
+					t.Fatalf("capture change during refresh retained invalid image/predicate: %+v", report)
+				}
+				if _, err := state.snapshot(); err == nil {
+					t.Fatal("capture change during refresh restored screenshot coordinates")
+				}
+			}
+			if captures.Load() != 2 || checks.Load() != 1 {
+				t.Fatalf("refresh repeated capture/inference: captures=%d checks=%d", captures.Load(), checks.Load())
+			}
+		})
 	}
 }
 

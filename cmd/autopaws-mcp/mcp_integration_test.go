@@ -317,11 +317,11 @@ func TestSDKToolsGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	slices.SortFunc(result.Tools, func(a, b *mcp.Tool) int { return cmp.Compare(a.Name, b.Name) })
-	wantNames := []string{"capture_screen", "get_device_info", "get_mouse_mapping", "list_capture_devices", "list_keyboard_layouts", "mouse_click", "mouse_drag", "mouse_move", "mouse_scroll", "reset_mouse_mapping", "send_key", "send_key_sequence", "set_capture_device", "set_capture_resolution", "set_keyboard_layout", "set_mouse_mapping", "setup", "type_text"}
+	wantNames := []string{"capture_screen", "get_device_info", "get_mouse_mapping", "list_capture_devices", "list_keyboard_layouts", "mouse_click", "mouse_drag", "mouse_move", "mouse_scroll", "reset_mouse_mapping", "send_key", "send_key_sequence", "set_capture_device", "set_capture_resolution", "set_keyboard_layout", "set_mouse_mapping", "setup", "setup_linux", "setup_linux_gnome_wayland", "setup_linux_wayland", "setup_linux_x11", "setup_macos", "setup_macos_displays", "setup_pointer", "setup_windows", "setup_windows_displays", "type_text"}
 	var names []string
 	for _, tool := range result.Tools {
 		names = append(names, tool.Name)
-		readOnly := slices.Contains([]string{"capture_screen", "get_device_info", "get_mouse_mapping", "list_capture_devices", "list_keyboard_layouts", "setup"}, tool.Name)
+		readOnly := slices.Contains([]string{"capture_screen", "get_device_info", "get_mouse_mapping", "list_capture_devices", "list_keyboard_layouts", "setup", "setup_linux_gnome_wayland", "setup_linux_wayland", "setup_linux_x11", "setup_macos_displays", "setup_pointer", "setup_windows_displays"}, tool.Name)
 		if (tool.Annotations != nil && tool.Annotations.ReadOnlyHint) != readOnly {
 			t.Errorf("%s readOnlyHint is wrong: %+v", tool.Name, tool.Annotations)
 		}
@@ -369,7 +369,7 @@ func TestSDKAllToolsCallTheAPI(t *testing.T) {
 		args any
 		want any
 	}{
-		{"type_text", map[string]any{"text": "ab", "raw": true, "char_delay_ms": 0}, map[string]any{"text": "ab", "raw": true, "char_delay_ms": 0}},
+		{"type_text", map[string]any{"text": "ab", "raw": true}, map[string]any{"text": "ab", "raw": true}},
 		{"send_key", map[string]any{"key": "enter", "modifiers": []string{"ctrl"}}, map[string]any{"key": "enter", "modifiers": []string{"ctrl"}}},
 		{"send_key_sequence", map[string]any{"steps": []any{map[string]any{"key": "a", "modifiers": []string{"shift"}, "delay_ms": 0}, map[string]any{"key": "enter", "modifiers": []string{}, "delay_ms": 1}}, "default_delay_ms": 0}, map[string]any{"steps": []any{map[string]any{"key": "a", "modifiers": []string{"shift"}, "delay_ms": 0}, map[string]any{"key": "enter", "delay_ms": 1}}, "default_delay_ms": 0}},
 		{"mouse_move", map[string]any{"x": 2, "y": 1, "relative": false}, map[string]any{"x": 4, "y": 3}},
@@ -698,6 +698,43 @@ func TestSDKKeyboardLayoutToolSchemasRejectInvalidArguments(t *testing.T) {
 	}
 	if requests := fake.snapshot(); len(requests) != 0 {
 		t.Fatalf("schema failures contacted API: %+v", requests)
+	}
+}
+
+func TestSDKTextToolRejectsPerCallDelay(t *testing.T) {
+	for _, vision := range []bool{false, true} {
+		t.Run(fmt.Sprint(vision), func(t *testing.T) {
+			calls := 0
+			options := mcpOptions{}
+			if vision {
+				options.Vision = &visionClient{}
+			}
+			session := sdkConnect(t, newServer(t.Context(), options, unitCaller(func(context.Context, string, any, any) error {
+				calls++
+				return errors.New("unexpected API call")
+			})))
+			tools, err := session.client.ListTools(sdkContext(t), nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, tool := range tools.Tools {
+				if tool.Name == "type_text" {
+					encoded, err := json.Marshal(tool)
+					if err != nil || strings.Contains(string(encoded), "delay") {
+						t.Fatalf("type_text advertises a delay: %s (%v)", encoded, err)
+					}
+				}
+			}
+			for _, delay := range []int{0, 40} {
+				result, err := session.client.CallTool(sdkContext(t), &mcp.CallToolParams{Name: "type_text", Arguments: map[string]any{"text": "must not type", "char_delay_ms": delay}})
+				if err == nil && (result == nil || !result.IsError) {
+					t.Fatalf("per-call typing delay accepted: %+v", result)
+				}
+			}
+			if calls != 0 {
+				t.Fatalf("rejected typing delay made %d API calls", calls)
+			}
+		})
 	}
 }
 

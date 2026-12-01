@@ -5,6 +5,7 @@ package v4l2
 
 import (
 	"errors"
+	"image"
 	"math"
 )
 
@@ -12,15 +13,23 @@ var (
 	ErrClosed            = errors.New("v4l2: device closed")
 	ErrOptions           = errors.New("v4l2: invalid capture options")
 	ErrNotCapture        = errors.New("v4l2: not a streaming video capture device")
-	ErrUnsupportedFormat = errors.New("v4l2: MJPG capture not supported")
+	ErrUnsupportedFormat = errors.New("v4l2: supported capture pixel format unavailable")
 	ErrInvalidBuffer     = errors.New("v4l2: invalid buffer descriptor")
 	ErrTimestamp         = errors.New("v4l2: invalid capture timestamp")
 	ErrDisconnected      = errors.New("v4l2: device disconnected")
 )
 
-// Options requests an MJPG size. Both dimensions must be positive. The driver
-// may adjust them; Format reports what it actually accepted. Frame rate remains
-// driver-selected; this package does not issue S_PARM or enumerate intervals.
+const (
+	// MaxImageBytes bounds one encoded JPEG payload.
+	MaxImageBytes = 32 << 20
+	// MaxImagePixels bounds one decoded image, including raw capture pixels.
+	MaxImagePixels = 64 << 20
+)
+
+// Options requests a capture size. Both dimensions zero select the highest
+// advertised resolution; otherwise both must be positive. The driver may adjust
+// them; Format reports what it accepted. Frame rate remains driver-selected;
+// this package does not issue S_PARM or enumerate intervals.
 type Options struct{ Width, Height uint32 }
 
 // Format is the single-planar format returned by S_FMT.
@@ -67,12 +76,16 @@ const (
 	TimestampStartOfExposure uint32 = 0x00010000
 )
 
-// Frame owns Data independently of the MMAP buffers, subsequent reads and Close.
+// Frame owns its payload independently of MMAP buffers, subsequent reads and Close.
+// Data contains encoded JPEG. Image contains immutable decoded pixels;
+// when Image is non-nil, Data is nil and its bounds start at (0,0).
+// No consumer may modify either payload.
 // Linux Flags and Sequence retain the driver's full values. FFmpeg-backed
 // sources synthesize sequence/timing and set TimestampEstimated.
-// ERROR-flagged and zero-byte buffers are requeued and skipped.
+// ERROR-flagged, zero-byte and incomplete raw buffers are requeued and skipped.
 type Frame struct {
 	Data      []byte
+	Image     image.Image
 	Timestamp Timestamp
 	Flags     uint32
 	Sequence  uint32
@@ -81,5 +94,12 @@ type Frame struct {
 // TimestampEstimated marks host receipt estimates from FFmpeg sources.
 const TimestampEstimated uint32 = 0x80000000
 
-// PixFmtMJPEG is the MJPG four-character encoding identifier.
-const PixFmtMJPEG = 'M' | 'J'<<8 | 'P'<<16 | 'G'<<24
+// Pixel format identifiers preserve the negotiated source format.
+const (
+	PixFmtMJPEG = 'M' | 'J'<<8 | 'P'<<16 | 'G'<<24
+	PixFmtRGB24 = 'R' | 'G'<<8 | 'B'<<16 | '3'<<24
+	PixFmtBGR24 = 'B' | 'G'<<8 | 'R'<<16 | '3'<<24
+	PixFmtYUYV  = 'Y' | 'U'<<8 | 'Y'<<16 | 'V'<<24
+	PixFmtUYVY  = 'U' | 'Y'<<8 | 'V'<<16 | 'Y'<<24
+	PixFmtNV12  = 'N' | 'V'<<8 | '1'<<16 | '2'<<24
+)

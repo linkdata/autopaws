@@ -74,7 +74,7 @@ func newVisionClient(config visionConfig) (*visionClient, error) {
 func prepareVisionFrame(ctx context.Context, data []byte) (image.Image, []byte, error) {
 	img, err := jpeg.Decode(bytes.NewReader(data))
 	if err != nil {
-		return nil, nil, fmt.Errorf("decode vision JPEG: %w", err)
+		return nil, nil, fmt.Errorf("decode vision image: %w", err)
 	}
 	bounds := img.Bounds()
 	thumbnail := make([]byte, 160*90)
@@ -90,7 +90,7 @@ func prepareVisionFrame(ctx context.Context, data []byte) (image.Image, []byte, 
 	return img, thumbnail, nil
 }
 
-// Resize only selected candidates, preserving original JPEGs when possible.
+// Resize only selected candidates, preserving original bytes when possible.
 func (client *visionClient) image(ctx context.Context, data []byte, img image.Image) ([]byte, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
@@ -110,20 +110,23 @@ func (client *visionClient) image(ctx context.Context, data []byte, img image.Im
 		}
 	}
 	var encoded bytes.Buffer
-	if err := jpeg.Encode(&encoded, resized, &jpeg.Options{Quality: 85}); err != nil {
+	if err := jpeg.Encode(&encoded, resized, &jpeg.Options{Quality: 100}); err != nil {
 		return nil, err
 	}
 	return encoded.Bytes(), nil
 }
 
-func (client *visionClient) check(ctx context.Context, jpegData []byte, condition string) (bool, error) {
+func (client *visionClient) check(ctx context.Context, data []byte, condition string) (bool, error) {
+	if err := validateJPEG(data); err != nil {
+		return false, err
+	}
 	schema := json.RawMessage(`{"type":"json_schema","json_schema":{"name":"condition_result","strict":true,"schema":{"type":"object","properties":{"satisfied":{"type":"boolean"}},"required":["satisfied"],"additionalProperties":false}}}`)
 	payload := map[string]any{
 		"model": client.model, "temperature": 0, "max_tokens": 32, "stream": false,
 		"response_format": schema,
 		"messages": []any{map[string]any{"role": "user", "content": []any{
 			map[string]any{"type": "text", "text": visionInstructions + condition},
-			map[string]any{"type": "image_url", "image_url": map[string]string{"url": "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(jpegData)}},
+			map[string]any{"type": "image_url", "image_url": map[string]string{"url": "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(data)}},
 		}}},
 	}
 	for key, value := range client.options {
@@ -154,11 +157,11 @@ func (client *visionClient) check(ctx context.Context, jpegData []byte, conditio
 		return false, fmt.Errorf("vision endpoint returned HTTP %d", response.StatusCode)
 	}
 	const maxResponse = 1 << 20
-	data, err := io.ReadAll(io.LimitReader(response.Body, maxResponse+1))
+	responseData, err := io.ReadAll(io.LimitReader(response.Body, maxResponse+1))
 	if err != nil {
 		return false, err
 	}
-	if len(data) > maxResponse {
+	if len(responseData) > maxResponse {
 		return false, errInvalidVisionOutput
 	}
 	var result struct {
@@ -169,7 +172,7 @@ func (client *visionClient) check(ctx context.Context, jpegData []byte, conditio
 			} `json:"message"`
 		} `json:"choices"`
 	}
-	if json.Unmarshal(data, &result) != nil || len(result.Choices) != 1 || result.Choices[0].FinishReason != "stop" {
+	if json.Unmarshal(responseData, &result) != nil || len(result.Choices) != 1 || result.Choices[0].FinishReason != "stop" {
 		return false, errInvalidVisionOutput
 	}
 	return parseVisionResult(result.Choices[0].Message.Content)

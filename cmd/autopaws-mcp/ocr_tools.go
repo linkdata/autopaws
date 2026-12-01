@@ -25,7 +25,7 @@ func (owner *toolServer) screenText(ctx context.Context, tool string, input ocrI
 	if err != nil {
 		return nil, err
 	}
-	text, err := extractOCR(ctx, owner.options.TesseractPath, frame.jpeg, input)
+	text, err := extractOCR(ctx, owner.options.TesseractPath, frame.data, input)
 	if err != nil {
 		return nil, err
 	}

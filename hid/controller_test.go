@@ -43,9 +43,17 @@ func TestControllerCancellationAtAdmission(t *testing.T) {
 func TestControllerQueuedCancellationAndActionOrder(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		controller, keyboard, transport := keyboardFixture(t, "us104")
+		entered, release := make(chan struct{}), make(chan struct{})
+		transport.writeHook = func(_ context.Context, n int, _ []byte) error {
+			if n == 1 {
+				close(entered)
+				<-release
+			}
+			return nil
+		}
 		first := make(chan error, 1)
 		go func() { first <- keyboard.TypeText(context.Background(), "ab", TypeOptions{}) }()
-		synctest.Wait()
+		<-entered
 		ctx, cancel := context.WithCancel(context.Background())
 		queued := make(chan error, 1)
 		go func() { queued <- keyboard.SendKey(ctx, "z", nil) }()
@@ -60,6 +68,7 @@ func TestControllerQueuedCancellationAndActionOrder(t *testing.T) {
 				return current.write(ch9329.MouseRelative(0, 1, 0, 0))
 			})
 		}()
+		close(release)
 		if err := <-first; err != nil {
 			t.Fatal(err)
 		}
@@ -67,22 +76,33 @@ func TestControllerQueuedCancellationAndActionOrder(t *testing.T) {
 			t.Fatal(err)
 		}
 		prepares, writes, _, events := transport.snapshot()
-		if prepares != 2 || writes != 5 || events[4].At != 60*time.Millisecond || events[4].Frame[3] != 5 {
+		if prepares != 2 || writes != 5 || events[4].At != 0 || events[4].Frame[3] != 5 {
 			t.Fatalf("actions interleaved or queued cancellation emitted input: prepares=%d events=%v", prepares, events)
 		}
 	})
 }
 
 func TestControllerCancellationCleanup(t *testing.T) {
-	for _, cancelAt := range []time.Duration{5 * time.Millisecond, 15 * time.Millisecond} {
+	for _, cancelAt := range []time.Duration{0, 5 * time.Millisecond} {
 		t.Run(cancelAt.String(), func(t *testing.T) {
 			synctest.Test(t, func(t *testing.T) {
 				_, keyboard, transport := keyboardFixture(t, "us104")
 				ctx, cancel := context.WithCancel(context.Background())
+				defer cancel()
+				if cancelAt == 0 {
+					transport.writeHook = func(_ context.Context, n int, _ []byte) error {
+						if n == 1 {
+							cancel()
+						}
+						return nil
+					}
+				}
 				done := make(chan error, 1)
-				go func() { done <- keyboard.TypeText(ctx, "ab", TypeOptions{}) }()
-				time.Sleep(cancelAt)
-				cancel()
+				go func() { done <- keyboard.TypeText(ctx, "ab", TypeOptions{CharDelay: duration(20 * time.Millisecond)}) }()
+				if cancelAt != 0 {
+					time.Sleep(cancelAt)
+					cancel()
+				}
 				if err := <-done; !errors.Is(err, context.Canceled) {
 					t.Fatal(err)
 				}
@@ -230,9 +250,17 @@ func TestControllerCloseReleasesAll(t *testing.T) {
 		}); err != nil {
 			t.Fatal(err)
 		}
+		entered := make(chan struct{})
+		transport.writeHook = func(ctx context.Context, n int, _ []byte) error {
+			if n == 2 {
+				close(entered)
+				<-ctx.Done()
+			}
+			return ctx.Err()
+		}
 		done := make(chan error, 1)
 		go func() { done <- keyboard.SendKey(context.Background(), "a", nil) }()
-		time.Sleep(5 * time.Millisecond)
+		<-entered
 		if err := controller.Close(); err != nil {
 			t.Fatal(err)
 		}
@@ -252,7 +280,12 @@ func TestControllerCloseReusesActiveCleanupBudget(t *testing.T) {
 		controller, keyboard, transport := keyboardFixture(t, "us104")
 		entered := make(chan struct{})
 		var deadlines []time.Time
+		ctx, cancel := context.WithCancel(context.Background())
 		transport.writeHook = func(ctx context.Context, n int, _ []byte) error {
+			if n == 1 {
+				cancel()
+				return nil
+			}
 			if n >= 2 {
 				deadline, _ := ctx.Deadline()
 				deadlines = append(deadlines, deadline)
@@ -263,11 +296,8 @@ func TestControllerCloseReusesActiveCleanupBudget(t *testing.T) {
 			}
 			return ctx.Err()
 		}
-		ctx, cancel := context.WithCancel(context.Background())
 		done := make(chan error, 1)
 		go func() { done <- keyboard.SendKey(ctx, "a", nil) }()
-		time.Sleep(5 * time.Millisecond)
-		cancel()
 		<-entered
 		if err := controller.Close(); !errors.Is(err, context.DeadlineExceeded) {
 			t.Fatalf("Close lost cleanup timeout: %v", err)
@@ -275,7 +305,7 @@ func TestControllerCloseReusesActiveCleanupBudget(t *testing.T) {
 		if err := <-done; !errors.Is(err, context.Canceled) || !errors.Is(err, context.DeadlineExceeded) {
 			t.Fatalf("action lost original/cleanup errors: %v", err)
 		}
-		if len(deadlines) != 1 || deadlines[0] != transport.start.Add(time.Second+5*time.Millisecond) || time.Since(transport.start) != time.Second+5*time.Millisecond {
+		if len(deadlines) != 1 || deadlines[0] != transport.start.Add(time.Second) || time.Since(transport.start) != time.Second {
 			t.Fatalf("shutdown started another cleanup budget: deadlines=%v elapsed=%s", deadlines, time.Since(transport.start))
 		}
 	})

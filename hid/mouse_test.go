@@ -306,7 +306,7 @@ func TestMouseCompositeActionsDoNotInterleaveKeyboard(t *testing.T) {
 					mouseDuration = 100 * time.Millisecond
 				}
 				if !bytes.Equal(events[len(events)-2].Frame, ch9329.Keyboard(0, 4)) || events[len(events)-2].At != mouseDuration ||
-					time.Since(transport.start) != mouseDuration+10*time.Millisecond {
+					time.Since(transport.start) != mouseDuration {
 					t.Fatalf("keyboard interleaved with %s: %v", operation, events)
 				}
 			})

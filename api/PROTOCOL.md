@@ -8,7 +8,7 @@ unsupported. CRLF is accepted as JSON trailing whitespace plus LF.
 Request lines may contain at most 1 MiB (1048576 bytes), **including LF**. An
 oversized line gets `request too large` and the connection closes. An unterminated
 fragment is not executed. The Go client accepts response lines up to 64 MiB
-(67108864 bytes), including LF, to accommodate base64 JPEG replies.
+(67108864 bytes), including LF, to accommodate base64 image replies.
 
 ```json
 {"id":1,"method":"send_key","params":{"key":"enter"}}
@@ -90,7 +90,7 @@ null or empty uses the configured default.
 | Method | Parameters | Successful result |
 |---|---|---|
 | `ping` | none | `{"pong":true}` |
-| `type_text` | `text` string; `char_delay_ms?` integer; `raw?` boolean | `{"chars_typed":N}` |
+| `type_text` | `text` string; `raw?` boolean | `{"chars_typed":N}` |
 | `send_key` | `key` string; `modifiers?` array of strings | `{"sent":true}` |
 | `send_key_sequence` | `steps` array of `{key, modifiers?, delay_ms?}`; `default_delay_ms?` | `{"steps_sent":N}` |
 | `mouse_move` | integer `x`, `y`; `relative?` boolean | `{"position":{"x":X,"y":Y,"relative":false}}` (echoes inputs) |
@@ -106,11 +106,17 @@ backslashes literally and converts actual CRLF, CR or LF into Enter. Layouts and
 supported characters are described in [Creating keyboard layouts](../docs/CREATING_LAYOUTS.md).
 `chars_typed` counts input Unicode runes, including tag syntax. Empty text is valid.
 
-Every key stroke is held for 10 ms, then released. Character delay defaults to
-20 ms and sequence delay to 100 ms, with per-step overrides. Delays include the
-last character/tag/step and must be from 0 through 60000 ms. Explicit zero disables
-that delay. Multi-stroke layout characters have no character delay between their
-strokes. Sequences may contain at most 4096 steps; an empty array is valid.
+Key press and release reports are sent sequentially without an added hold.
+The daemon's `typing-delay-ms` setting controls the pause after each `type_text`
+character or tag, including the last. It accepts integer milliseconds from 0
+through 60000 and defaults to 0. Set it in the KVM YAML file or with
+`-typing-delay-ms N`; restart the KVM to change it. Multi-stroke layout characters
+have no character delay between their strokes.
+
+Sequence delay defaults to 100 ms, with `default_delay_ms` and per-step `delay_ms`
+overrides. Sequence delays include the last step and must be from 0 through
+60000 ms; explicit zero disables that delay. Sequences may contain at most
+4096 steps; an empty array is valid.
 
 Absolute coordinates use the **effective target coordinate grid**:
 `0 <= x < screen_width`, `0 <= y < screen_height`. Both position fields must be
@@ -342,7 +348,7 @@ initially the CLI/YAML startup layout.
     "mouse_absolute_refresh":false
   },
   "capture":{
-    "device":"","requested_width":1920,"requested_height":1080,
+    "device":"","requested_width":0,"requested_height":0,
     "autocrop":false,"running":false,"generation":1,
     "available_devices":[],"error":"unavailable"
   }
@@ -353,7 +359,7 @@ Capture methods share the daemon's frame pipeline:
 
 | Method | Parameters | Successful result |
 |---|---|---|
-| `capture_frame` | none | `{"jpeg_b64":"...","width":W,"height":H,"target_width":TW,"target_height":TH,"mapping_revision":R,"frame_sequence":S}` |
+| `capture_frame` | none | `{"jpeg_b64":"...","mime_type":"image/jpeg","width":W,"height":H,"target_width":TW,"target_height":TH,"mapping_revision":R,"frame_sequence":S}` |
 | `list_capture_devices` | none | `{"devices":[...]}`, empty when none exist |
 | `set_capture_device` | nonempty string `device` path, not a signed/unsigned numeric index | Capture-status object after selecting a device |
 | `set_capture_resolution` | integer `width`, `height`, each 1…4294967295 | Capture-status object after updating the requested size |
@@ -379,11 +385,14 @@ FFmpeg video uses estimated pipe read-start timestamps on that clock. The
 snapshot still waits for a read started after the request, but
 FFmpeg/OS buffering means this does not establish camera capture freshness.
 
-Snapshots are validated JPEGs. Cropping is disabled by default. Opt-in autocrop
+Snapshots are validated high-quality JPEG images. Cropping is disabled by default. Opt-in autocrop
 validates a centered, aspect-preserving target area against the screen aspect
 ratio, with both dimensions explicitly positive. Either automatic axis keeps
 the full frame; matching capture/target aspects are never cropped.
-Uncropped images are not re-encoded; cropped images use quality-85 encoding.
+Uncropped JPEG frames pass through unchanged; raw frames and cropped images are
+JPEG-encoded. Responses contain `jpeg_b64` and `mime_type: "image/jpeg"`.
+Consumers validate that the payload format and dimensions match metadata.
+The MCP bridge also accepts `jpeg_b64` without `mime_type`.
 Width/height describe the returned image, which can differ from requested capture
 size and effective target coordinates. There is no quality parameter. Capture
 starts on demand and stops after ten idle seconds.
@@ -448,8 +457,15 @@ this object directly; `get_device_info` places it under `capture`:
 }
 ```
 
-`format` is omitted until a negotiated format is known. It describes the actual
-source format independently of requested settings and cropped snapshot size.
+`requested_width` and `requested_height` are both zero for automatic selection
+of the highest advertised capture resolution. Positive values are an explicit
+size request. Neither selection establishes the incoming HDMI timing.
+
+`format` is omitted until a negotiated format is known. It describes frames
+supplied to the shared capture pipeline, independently of requested settings and
+cropped snapshot size. Linux reports the negotiated V4L2 format. macOS and
+Windows report FFmpeg's MJPEG pipe: `fourcc` is `MJPG` (`0x47504a4d`), with
+`bytes_per_line` and `size_image` both zero.
 `available_devices` is a separate discovery refresh and remains an array. A
 closed/missing/failed source or incomplete discovery adds stable `error` and
 optional diagnostic `detail`, while

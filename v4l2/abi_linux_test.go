@@ -13,6 +13,12 @@ import (
 
 func TestABIFromLinuxHeaders(t *testing.T) {
 	got := map[string]uintptr{
+		"v4l2_frmsizeenum.size":             unsafe.Sizeof(frameSizeEnum{}),
+		"v4l2_frmsizeenum.align":            unsafe.Alignof(frameSizeEnum{}),
+		"v4l2_frmsizeenum.index":            unsafe.Offsetof(frameSizeEnum{}.Index),
+		"v4l2_frmsizeenum.pixel_format":     unsafe.Offsetof(frameSizeEnum{}.PixelFormat),
+		"v4l2_frmsizeenum.type":             unsafe.Offsetof(frameSizeEnum{}.Type),
+		"v4l2_frmsizeenum.discrete":         unsafe.Offsetof(frameSizeEnum{}.Size),
 		"v4l2_capability.size":              unsafe.Sizeof(capability{}),
 		"v4l2_capability.align":             unsafe.Alignof(capability{}),
 		"v4l2_capability.driver":            unsafe.Offsetof(capability{}.Driver),
@@ -74,6 +80,10 @@ func TestABIFromLinuxHeaders(t *testing.T) {
 		"timeval.tv_usec":                   unsafe.Offsetof(syscall.Timeval{}.Usec),
 		"VIDIOC_QUERYCAP":                   vidiocQuerycap,
 		"VIDIOC_ENUM_FMT":                   vidiocEnumFmt,
+		"VIDIOC_ENUM_FRAMESIZES":            vidiocEnumFrameSizes,
+		"V4L2_FRMSIZE_TYPE_DISCRETE":        frameSizeDiscrete,
+		"V4L2_FRMSIZE_TYPE_CONTINUOUS":      frameSizeContinuous,
+		"V4L2_FRMSIZE_TYPE_STEPWISE":        frameSizeStepwise,
 		"VIDIOC_S_FMT":                      vidiocSFmt,
 		"VIDIOC_REQBUFS":                    vidiocReqbufs,
 		"VIDIOC_QUERYBUF":                   vidiocQuerybuf,
@@ -96,8 +106,31 @@ func TestABIFromLinuxHeaders(t *testing.T) {
 		"V4L2_BUF_FLAG_TSTAMP_SRC_EOF":      uintptr(TimestampEndOfFrame),
 		"V4L2_BUF_FLAG_TSTAMP_SRC_SOE":      uintptr(TimestampStartOfExposure),
 		"V4L2_PIX_FMT_MJPEG":                PixFmtMJPEG,
+		"V4L2_PIX_FMT_RGB24":                PixFmtRGB24,
+		"V4L2_PIX_FMT_BGR24":                PixFmtBGR24,
+		"V4L2_PIX_FMT_YUYV":                 PixFmtYUYV,
+		"V4L2_PIX_FMT_UYVY":                 PixFmtUYVY,
+		"V4L2_PIX_FMT_NV12":                 PixFmtNV12,
+		"V4L2_PIX_FMT_PRIV_MAGIC":           uintptr(pixFormatPrivMagic),
+		"V4L2_FIELD_NONE":                   fieldNone,
+		"V4L2_COLORSPACE_DEFAULT":           colorDefault,
+		"V4L2_COLORSPACE_SMPTE170M":         color170M,
+		"V4L2_COLORSPACE_REC709":            color709,
+		"V4L2_COLORSPACE_470_SYSTEM_M":      color470M,
+		"V4L2_COLORSPACE_470_SYSTEM_BG":     color470BG,
+		"V4L2_COLORSPACE_JPEG":              colorJPEG,
+		"V4L2_COLORSPACE_SRGB":              colorSRGB,
+		"V4L2_YCBCR_ENC_DEFAULT":            encodingDefault,
+		"V4L2_YCBCR_ENC_601":                encoding601,
+		"V4L2_YCBCR_ENC_709":                encoding709,
+		"V4L2_QUANTIZATION_DEFAULT":         quantDefault,
+		"V4L2_QUANTIZATION_FULL_RANGE":      quantFull,
+		"V4L2_QUANTIZATION_LIM_RANGE":       quantLimited,
+		"V4L2_XFER_FUNC_DEFAULT":            transferDefault,
+		"V4L2_XFER_FUNC_709":                transfer709,
+		"V4L2_XFER_FUNC_SRGB":               transferSRGB,
 	}
-	data, err := os.ReadFile("testdata/abi-linux-amd64.txt")
+	data, err := os.ReadFile("testdata/abi-linux-lp64.txt")
 	if err != nil {
 		t.Fatal(err)
 	}

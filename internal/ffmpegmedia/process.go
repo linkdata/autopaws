@@ -56,16 +56,24 @@ func startProcess(ctx context.Context, kind string, command func(context.Context
 	cmd := command(lifetime)
 	ConfigureCommand(cmd)
 	cmd.WaitDelay = time.Second
-	var diagnostics Diagnostics
-	cmd.Stderr = &diagnostics
+	diagnostics, ok := cmd.Stderr.(*Diagnostics)
+	if !ok {
+		diagnostics = &Diagnostics{}
+	}
 	if err := ctx.Err(); err != nil {
 		cancel()
 		return nil, err
 	}
-	stdin, control, err := os.Pipe()
+	stderr, diagnosticOutput, err := os.Pipe()
 	if err != nil {
 		cancel()
 		return nil, err
+	}
+	cmd.Stderr = diagnosticOutput
+	stdin, control, err := os.Pipe()
+	if err != nil {
+		cancel()
+		return nil, errors.Join(err, stderr.Close(), diagnosticOutput.Close())
 	}
 	cmd.Stdin = stdin
 	cmd.Cancel = func() error {
@@ -77,14 +85,23 @@ func startProcess(ctx context.Context, kind string, command func(context.Context
 	pipe, err := cmd.StdoutPipe()
 	if err != nil {
 		cancel()
-		return nil, errors.Join(err, stdin.Close(), control.Close())
+		return nil, errors.Join(err, stdin.Close(), control.Close(), stderr.Close(), diagnosticOutput.Close())
 	}
 	err = cmd.Start()
 	_ = stdin.Close()
+	_ = diagnosticOutput.Close()
 	if err != nil {
 		cancel()
-		return nil, errors.Join(err, pipe.Close(), control.Close())
+		return nil, errors.Join(err, pipe.Close(), control.Close(), stderr.Close())
 	}
+	stderrDone := make(chan struct{})
+	var stderrErr error
+	go func() {
+		_, stderrErr = io.Copy(diagnostics, stderr)
+		diagnostics.finish(stderrErr)
+		_ = stderr.Close()
+		close(stderrDone)
+	}()
 	owner := &process{cancel: cancel, done: make(chan struct{})}
 	ready := make(chan error, 1)
 	var once sync.Once
@@ -100,6 +117,15 @@ func startProcess(ctx context.Context, kind string, command func(context.Context
 		cancel()
 		_ = pipe.Close()
 		err = errors.Join(err, cmd.Wait())
+		// This pipe is ours, so Wait cannot discard unread diagnostics. Bound
+		// the join if a descendant inherited stderr after the child exited.
+		select {
+		case <-stderrDone:
+		case <-time.After(cmd.WaitDelay):
+			_ = stderr.Close()
+			<-stderrDone
+		}
+		err = errors.Join(err, stderrErr)
 		err = fmt.Errorf("ffmpeg %s: %w: %s", kind, err, diagnostics.String())
 		once.Do(func() { ready <- err })
 		finish(err)
@@ -124,18 +150,76 @@ func (owner *process) close() {
 
 // Diagnostics bounds retained process output without blocking its writer.
 type Diagnostics struct {
+	mu        sync.Mutex
 	data      []byte
 	truncated bool
+	changed   chan struct{}
+	endErr    error
 }
 
 func (buffer *Diagnostics) Write(data []byte) (int, error) {
+	buffer.mu.Lock()
+	defer buffer.mu.Unlock()
 	n := len(data)
 	const limit = 64 << 10
 	left := max(0, limit-len(buffer.data))
 	buffer.data = append(buffer.data, data[:min(left, n)]...)
 	buffer.truncated = buffer.truncated || n > left
+	if buffer.changed != nil {
+		close(buffer.changed)
+		buffer.changed = nil
+	}
 	return n, nil
 }
 
-func (buffer *Diagnostics) String() string  { return strings.TrimSpace(string(buffer.data)) }
-func (buffer *Diagnostics) Truncated() bool { return buffer.truncated }
+func (buffer *Diagnostics) finish(err error) {
+	buffer.mu.Lock()
+	defer buffer.mu.Unlock()
+	buffer.endErr = errors.Join(io.EOF, err)
+	if buffer.changed != nil {
+		close(buffer.changed)
+		buffer.changed = nil
+	}
+}
+
+func (buffer *Diagnostics) String() string {
+	buffer.mu.Lock()
+	defer buffer.mu.Unlock()
+	return strings.TrimSpace(string(buffer.data))
+}
+
+func (buffer *Diagnostics) Truncated() bool {
+	buffer.mu.Lock()
+	defer buffer.mu.Unlock()
+	return buffer.truncated
+}
+
+func (buffer *Diagnostics) waitFor(ctx context.Context, check func(string) (bool, error)) error {
+	for {
+		buffer.mu.Lock()
+		done, err := check(string(buffer.data))
+		if done || err != nil {
+			buffer.mu.Unlock()
+			return err
+		}
+		if buffer.truncated {
+			buffer.mu.Unlock()
+			return errors.New("ffmpeg: startup diagnostics exceeded limit")
+		}
+		if buffer.endErr != nil {
+			err := buffer.endErr
+			buffer.mu.Unlock()
+			return err
+		}
+		if buffer.changed == nil {
+			buffer.changed = make(chan struct{})
+		}
+		changed := buffer.changed
+		buffer.mu.Unlock()
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-changed:
+		}
+	}
+}

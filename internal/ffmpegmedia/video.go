@@ -1,22 +1,23 @@
 package ffmpegmedia
 
 import (
+	"bufio"
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"image/jpeg"
 	"io"
-	"mime/multipart"
 	"os/exec"
+	"regexp"
+	"strconv"
+	"strings"
 
 	"github.com/linkdata/autopaws/internal/monotime"
 	"github.com/linkdata/autopaws/v4l2"
 )
 
-const (
-	videoBoundary = "autopaws-frame"
-	maxJPEG       = 32 << 20
-)
+const videoBoundary = "autopaws-frame"
 
 type videoResult struct {
 	frame v4l2.Frame
@@ -33,19 +34,37 @@ type Video struct {
 	process *process
 }
 
-// OpenVideo encodes one FFmpeg input as bounded multipart JPEG frames.
+// OpenVideo encodes one FFmpeg input as bounded high-quality 4:4:4 JPEG frames.
 // Input arguments precede shared output arguments; ctx governs startup only.
 func OpenVideo(ctx context.Context, inputArguments []string) (*Video, error) {
-	args := append(append([]string(nil), inputArguments...), "-an", "-c:v", "mjpeg", "-q:v", "3",
+	args := append(append([]string(nil), inputArguments...), "-an", "-c:v", "mjpeg", "-q:v", "1", "-pix_fmt", "yuvj444p",
 		"-threads", "1", "-fps_mode", "passthrough", "-f", "mpjpeg", "-boundary_tag", videoBoundary, "-flush_packets", "1", "pipe:1")
 	return openVideoCommand(ctx, args)
 }
 
 func openVideoCommand(ctx context.Context, args []string) (*Video, error) {
 	source := &Video{frames: make(chan videoResult, 1)}
+	diagnostics := &Diagnostics{}
+	read := source.run
+	for i := 0; i+1 < len(args); i++ {
+		if args[i] == "-f" && args[i+1] == "avfoundation" {
+			read = func(pipe io.Reader, ready func()) error {
+				startup, cancel := context.WithTimeout(ctx, mediaReadTimeout)
+				err := diagnostics.waitFor(startup, avfoundationRGB)
+				cancel()
+				if err != nil {
+					return fmt.Errorf("verify AVFoundation RGB input: %w", err)
+				}
+				return source.run(pipe, ready)
+			}
+			break
+		}
+	}
 	owner, err := startProcess(ctx, "video", func(ctx context.Context) *exec.Cmd {
-		return exec.CommandContext(ctx, "ffmpeg", args...)
-	}, source.run, func(err error) {
+		cmd := exec.CommandContext(ctx, "ffmpeg", args...)
+		cmd.Stderr = diagnostics
+		return cmd
+	}, read, func(err error) {
 		source.publish(videoResult{err: err})
 		close(source.frames)
 	})
@@ -56,8 +75,21 @@ func openVideoCommand(ctx context.Context, args []string) (*Video, error) {
 	return source, nil
 }
 
+var rawBGR0 = regexp.MustCompile(`(?m)^\s*Stream #0:[0-9]+[^\r\n]*Video:\s+rawvideo[^\r\n]*\bbgr0\b`)
+
+func avfoundationRGB(log string) (bool, error) {
+	if strings.Contains(log, "Selected pixel format (bgr0) is not supported") || strings.Contains(log, "Overriding selected pixel format") {
+		return false, errors.New("ffmpeg: AVFoundation did not provide requested bgr0 RGB buffers")
+	}
+	// Require the complete input-stream line, not merely a requested format.
+	if end := strings.LastIndexByte(log, '\n'); end >= 0 {
+		return rawBGR0.MatchString(log[:end]), nil
+	}
+	return false, nil
+}
+
 func (source *Video) run(pipe io.Reader, ready func()) error {
-	reader := multipart.NewReader(pipe, videoBoundary)
+	reader := bufio.NewReader(pipe)
 	var sequence uint32
 	var err error
 	for {
@@ -76,6 +108,10 @@ func (source *Video) run(pipe io.Reader, ready func()) error {
 		config, decodeErr := jpeg.DecodeConfig(bytes.NewReader(data))
 		if decodeErr != nil {
 			err = decodeErr
+			break
+		}
+		if config.Width <= 0 || config.Height <= 0 || uint64(config.Width)*uint64(config.Height) > v4l2.MaxImagePixels {
+			err = errors.New("ffmpeg: oversized JPEG dimensions")
 			break
 		}
 		if sequence == 0 {
@@ -125,19 +161,75 @@ func (source *Video) Close() error {
 	return nil
 }
 
-// readVideoPart bounds one MIME payload; the standard multipart reader handles
-// delimiters independently of JPEG markers and streams across pipe refills.
-func readVideoPart(reader *multipart.Reader) ([]byte, error) {
-	part, err := reader.NextPart()
+// readVideoPart follows FFmpeg's Content-Length, so apparent MIME boundaries or
+// JPEG endings inside metadata cannot split frames. Headers and payload are bounded.
+func readVideoPart(reader *bufio.Reader) ([]byte, error) {
+	part, err := reader.ReadSlice('\n')
+	line := string(part)
 	if err != nil {
 		return nil, err
 	}
-	data, err := io.ReadAll(io.LimitReader(part, maxJPEG+1))
-	if err != nil {
-		return nil, err
+	if line == "\r\n" {
+		part, err = reader.ReadSlice('\n')
+		line = string(part)
+		if err != nil {
+			return nil, err
+		}
 	}
-	if len(data) > maxJPEG {
-		return nil, errors.New("ffmpeg: oversized JPEG")
+	if line == "--"+videoBoundary+"--\r\n" {
+		return nil, io.EOF
+	}
+	if line != "--"+videoBoundary+"\r\n" {
+		return nil, errors.New("ffmpeg: invalid JPEG boundary")
+	}
+	length, contentType, headerBytes := int64(-1), "", 0
+	for {
+		part, readErr := reader.ReadSlice('\n')
+		headerBytes += len(part)
+		if errors.Is(readErr, bufio.ErrBufferFull) || headerBytes > 4096 {
+			return nil, errors.New("ffmpeg: oversized JPEG headers")
+		}
+		if readErr != nil {
+			if errors.Is(readErr, io.EOF) && headerBytes == 0 {
+				return nil, io.EOF // FFmpeg leaves a final empty boundary.
+			}
+			return nil, errors.Join(io.ErrUnexpectedEOF, readErr)
+		}
+		if len(part) < 2 || !bytes.HasSuffix(part, []byte("\r\n")) {
+			return nil, errors.New("ffmpeg: invalid JPEG headers")
+		}
+		if len(part) == 2 {
+			break
+		}
+		name, value, ok := strings.Cut(string(part[:len(part)-2]), ":")
+		if !ok {
+			return nil, errors.New("ffmpeg: invalid JPEG header")
+		}
+		switch strings.ToLower(strings.TrimSpace(name)) {
+		case "content-type":
+			if contentType != "" {
+				return nil, errors.New("ffmpeg: duplicate JPEG content type")
+			}
+			contentType = strings.TrimSpace(value)
+		case "content-length":
+			if length != -1 {
+				return nil, errors.New("ffmpeg: duplicate JPEG content length")
+			}
+			length, err = strconv.ParseInt(strings.TrimSpace(value), 10, 64)
+			if err != nil || length < 4 || length > v4l2.MaxImageBytes {
+				return nil, errors.New("ffmpeg: invalid or oversized JPEG content length")
+			}
+		}
+	}
+	if contentType != "image/jpeg" || length < 4 {
+		return nil, errors.New("ffmpeg: missing JPEG content type or length")
+	}
+	data := make([]byte, int(length))
+	if _, err := io.ReadFull(reader, data); err != nil {
+		return nil, errors.Join(io.ErrUnexpectedEOF, err)
+	}
+	if !bytes.HasPrefix(data, []byte{0xff, 0xd8}) || !bytes.HasSuffix(data, []byte{0xff, 0xd9}) {
+		return nil, errors.New("ffmpeg: invalid JPEG image markers")
 	}
 	return data, nil
 }

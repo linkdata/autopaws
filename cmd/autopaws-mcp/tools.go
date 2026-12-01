@@ -28,9 +28,8 @@ type toolServer struct {
 
 type textInput struct {
 	waitInput
-	Text        string `json:"text" jsonschema:"Text to type. Characters unavailable in the target layout are rejected before typing."`
-	Raw         bool   `json:"raw,omitempty" jsonschema:"Type braces literally instead of interpreting key tags. Default false."`
-	CharDelayMS *int64 `json:"char_delay_ms,omitempty" jsonschema:"Delay after each character or tag, including the last, in milliseconds, 0 through 60000. Default 20."`
+	Text string `json:"text" jsonschema:"Text to type. Characters unavailable in the configured autopaws map are rejected before typing."`
+	Raw  bool   `json:"raw,omitempty" jsonschema:"Type braces literally instead of interpreting key tags. Default false."`
 }
 
 type keyInput struct {
@@ -63,7 +62,7 @@ type clickInput struct {
 	Button     string `json:"button,omitempty" jsonschema:"left, right, or middle. Default left."`
 	X          *int   `json:"x,omitempty" jsonschema:"Optional screenshot x pixel. Supply both x and y."`
 	Y          *int   `json:"y,omitempty" jsonschema:"Optional screenshot y pixel. Supply both x and y."`
-	ButtonMode string `json:"button_mode,omitempty" jsonschema:"absolute or relative. Omit to use the daemon's configured mode."`
+	ButtonMode string `json:"button_mode,omitempty" jsonschema:"absolute or relative. Omit to use this session's OS setup default, or the daemon default before OS setup."`
 }
 
 type dragInput struct {
@@ -73,7 +72,7 @@ type dragInput struct {
 	EndX       int    `json:"end_x" jsonschema:"End x pixel in the latest screenshot."`
 	EndY       int    `json:"end_y" jsonschema:"End y pixel in the latest screenshot."`
 	Button     string `json:"button,omitempty" jsonschema:"left, right, or middle. Default left."`
-	ButtonMode string `json:"button_mode,omitempty" jsonschema:"absolute or relative. Omit to use the daemon's configured mode."`
+	ButtonMode string `json:"button_mode,omitempty" jsonschema:"absolute or relative. Omit to use this session's OS setup default, or the daemon default before OS setup."`
 }
 
 type scrollInput struct {
@@ -91,35 +90,49 @@ type captureResolutionInput struct {
 }
 
 type keyboardLayoutInput struct {
-	Layout string `json:"layout" jsonschema:"Target text layout name: us104, uk105, de105, fr105, jp106, se105, or a custom name from the daemon's configured layouts directory."`
+	Layout string `json:"layout" jsonschema:"Autopaws text map name: us104, uk105, de105, fr105, jp106, se105, or a custom name from the daemon's configured layouts directory."`
 }
 
-const displayGuidance = " If pointer movement disagrees with the image, an extended desktop may need a shared KVM mapping. Stop positioned clicks/drags and consult setup and get_mouse_mapping."
+const displayGuidance = " If movement disagrees with the image, stop positioned clicks/drags and inspect get_mouse_mapping and the target's display geometry."
 
 func newServer(lifetime context.Context, options mcpOptions, caller apiCaller) *mcp.Server {
 	owner := &toolServer{lifetime: lifetime, options: options, caller: caller, sessions: make(map[*mcp.ServerSession]*screenState), instance: rand.Text()}
-	server := mcp.NewServer(&mcp.Implementation{Name: "autopaws-mcp", Version: options.Version}, &mcp.ServerOptions{Logger: options.Logger, Instructions: setupInstructions})
-	addTool(server, owner, "setup", "Start here: read the target-control setup checklist once before work and after target/display/layout changes. Returns guidance only; performs no device queries or input.", true, owner.setup)
-	addTool(server, owner, "type_text", "Type text on the target keyboard. The entire text is validated against the active target layout before input. By default {enter} and {ctrl+c} are key tags; raw types braces literally. Character delay defaults to 20 ms.", false, owner.typeText)
+	instructions := setupInstructions
+	if options.Vision != nil {
+		instructions += " For setup waits, require condition_met and inspect the returned image; otherwise stop without replaying input."
+	}
+	server := mcp.NewServer(&mcp.Implementation{Name: "autopaws-mcp", Version: options.Version}, &mcp.ServerOptions{Logger: options.Logger, Instructions: instructions})
+	addTool(server, owner, "setup", "Start here: require capture primary/main or mirrored, confirm the target OS once, then follow its setup checklist. Guidance only; browser styling does not identify the OS.", true, owner.setupGuide(setupChecklist, "", ""))
+	addTool(server, owner, "setup_windows", "Confirmed Windows: verify terminal and keyboard, then call setup_windows_displays. Sends no target input.", false, owner.setupGuide(setupWindows, "relative", "powershell"))
+	addTool(server, owner, "setup_linux", "Confirmed Linux: verify terminal and keyboard, query session type, then follow its X11 or Wayland checklist. Sends no target input.", false, owner.setupGuide(setupLinux, "relative", "posix"))
+	addTool(server, owner, "setup_macos", "Confirmed macOS: verify terminal and keyboard, then call setup_macos_displays. Sends no target input.", false, owner.setupGuide(setupMacOS, "absolute", "posix"))
+	addTool(server, owner, "setup_windows_displays", "After Windows typing verification: collect display geometry, then call setup_pointer. Checklist only; no device calls or state changes.", true, owner.setupGuide(setupWindowsDisplays, "", ""))
+	addTool(server, owner, "setup_macos_displays", "After macOS typing verification: collect display geometry, then call setup_pointer. Checklist only; no device calls or state changes.", true, owner.setupGuide(setupMacOSDisplays, "", ""))
+	addTool(server, owner, "setup_linux_wayland", "After the Linux session query: choose the GNOME checklist or already-visible settings/user geometry, then continue forward. Checklist only; no device calls or state changes.", true, owner.setupGuide(setupLinuxWayland, "", ""))
+	addTool(server, owner, "setup_linux_gnome_wayland", "With a current screenshot and verified GNOME terminal: check native pixels and collect geometry, then call setup_pointer. Guidance only; sends no input.", true, owner.setupLinuxGNOMEGuide)
+	addTool(server, owner, "setup_linux_x11", "Confirmed X11 with verified typing: collect xrandr geometry, then call setup_pointer. Checklist only; no device calls or state changes.", true, owner.setupGuide(setupLinuxX11, "", ""))
+	addTool(server, owner, "setup_pointer", "Final checklist: apply only necessary geometry changes and verify two cursor positions before click/drag tests and application work. Guidance only; no device calls or state changes.", true, owner.setupGuide(setupPointer, "", ""))
+	addTool(server, owner, "type_text", "Type text on the target keyboard. The entire text is validated against the configured autopaws keyboard map before input. By default {enter} and {ctrl+c} are key tags; raw types braces literally.", false, owner.typeText)
 	addTool(server, owner, "send_key", "Press and release one named key or 0x-prefixed HID keycode, with optional ctrl, shift, alt or super modifiers.", false, owner.sendKey)
 	addTool(server, owner, "send_key_sequence", "Send one atomic keyboard sequence of at most 4096 steps. The complete sequence is validated first. Step delays default to 100 ms and may be 0 through 60000 ms.", false, owner.sendKeySequence)
 	addTool(server, owner, "mouse_move", "Move the target pointer. Absolute x/y are integer pixels in this session's latest successful capture_screen image; capture first. Relative deltas are unchanged and each must be -127 through 127."+displayGuidance, false, owner.mouseMove)
-	addTool(server, owner, "mouse_click", "Click left, right or middle (default left). Optional x and y are pixels in this session's latest successful capture_screen; supply both. A click at the current pointer needs no screenshot. Optional button_mode overrides the daemon setting."+displayGuidance, false, owner.mouseClick)
-	addTool(server, owner, "mouse_drag", "Drag in one atomic daemon action, with 50 ms after button down and after the move. Both endpoints are pixels in this session's latest successful capture_screen image. Default button left; button_mode may override the daemon setting."+displayGuidance, false, owner.mouseDrag)
+	addTool(server, owner, "mouse_click", "Click left, right or middle (default left). Optional x and y are pixels in this session's latest successful capture_screen; supply both. A click at the current pointer needs no screenshot. button_mode overrides the OS setup or daemon default."+displayGuidance, false, owner.mouseClick)
+	addTool(server, owner, "mouse_drag", "Drag in one atomic daemon action, with 50 ms after button down and after the move. Both endpoints are pixels in this session's latest successful capture_screen image. Default button left; button_mode overrides the OS setup or daemon default."+displayGuidance, false, owner.mouseDrag)
 	addTool(server, owner, "mouse_scroll", "Scroll the target's wheel by a signed amount, clamped to -127 through 127.", false, owner.mouseScroll)
-	addTool(server, owner, "capture_screen", "Capture the current screen as an unchanged JPEG image with its width and height. Establishes this session's pixel coordinates for later absolute mouse actions."+displayGuidance, true, owner.captureScreen)
-	addTool(server, owner, "get_mouse_mapping", "Read the shared KVM mouse mapping, mode, revision, configured geometry and readiness. An unset display offset differs from a configured zero."+mappingGuidance, true, owner.getMouseMapping)
-	addTool(server, owner, "set_mouse_mapping", "Select legacy/extended mode or apply complete display-offset/desktop-span geometry after structural bounds validation. The mapping lives in the KVM and subsequent mouse actions inherit it, with no per-call offset arguments. Geometry values must use the same desktop units. This invalidates this session's screenshot coordinates."+mappingGuidance, false, owner.setMouseMapping)
+	addTool(server, owner, "capture_screen", "Capture the current screen with its native width and height. Establishes this session's pixel coordinates for later absolute mouse actions."+displayGuidance, true, owner.captureScreen)
+	addTool(server, owner, "get_mouse_mapping", "Read the shared KVM mouse mapping, mode, revision, configured geometry and readiness. Unconfigured geometry differs from a configured zero origin."+mappingGuidance, true, owner.getMouseMapping)
+	addTool(server, owner, "set_mouse_mapping", "Select legacy/extended mode or set display and full desktop-span geometry. Origins default to zero; all dimensions are required and use the same desktop units. The KVM validates and applies the mapping to subsequent mouse actions. This invalidates this session's screenshot coordinates."+mappingGuidance, false, owner.setMouseMapping)
 	addTool(server, owner, "reset_mouse_mapping", "Clear configured geometry, retaining the current mode. Extended becomes not ready; explicitly set mode=legacy to restore identity. Releases held mouse input and invalidates this session's screenshot coordinates.", false, owner.resetMouseMapping)
-	addTool(server, owner, "get_device_info", "Read configured serial and target screen settings, active keyboard layout, and capture information from the daemon.", true, owner.deviceInfo)
+	addTool(server, owner, "get_device_info", "Read daemon configuration, capture information and the configured autopaws keyboard map. Does not detect the target OS or its active keyboard layout.", true, owner.deviceInfo)
 	addTool(server, owner, "list_capture_devices", "List capture devices available to the daemon.", true, owner.listCaptureDevices)
-	addTool(server, owner, "list_keyboard_layouts", "List the daemon's built-in and configured custom text layouts and current selection. Entries report their source and any load error; this does not change the layout or target OS input source.", true, owner.listKeyboardLayouts)
+	addTool(server, owner, "list_keyboard_layouts", "List built-in/custom autopaws text maps and the configured selection, not the target's active keyboard layout. Entries report source and load errors; no settings change.", true, owner.listKeyboardLayouts)
 	addTool(server, owner, "set_capture_device", "Select a capture device by path. Every attempt invalidates this session's screenshot coordinates, including failed attempts; capture_screen again before absolute mouse input.", false, owner.setCaptureDevice)
 	addTool(server, owner, "set_capture_resolution", "Set a positive capture width and height. Every attempt invalidates this session's screenshot coordinates, including failed attempts; capture_screen again before absolute mouse input.", false, owner.setCaptureResolution)
-	addTool(server, owner, "set_keyboard_layout", "Select the daemon's target text layout for subsequent keyboard actions without restarting or reconnecting. Use list_keyboard_layouts to discover names. This runtime setting does not change the target OS input source or screenshot coordinates; restart restores the configured startup layout. Selecting the same name reloads its file. Use sequential requests through one MCP connection.", false, owner.setKeyboardLayout)
+	addTool(server, owner, "set_keyboard_layout", "Select the autopaws text map used by subsequent keyboard actions without restarting or reconnecting. Use list_keyboard_layouts to discover names. This runtime setting does not change the target OS input source or screenshot coordinates; restart restores the configured startup layout. Selecting the same name reloads its file. Use sequential requests through one MCP connection.", false, owner.setKeyboardLayout)
 	if options.TesseractPath != "" {
-		addTool(server, owner, "get_screen_text", "Capture the current target screen and extract text with local Tesseract OCR, optionally limited to a region in screenshot pixels. Language defaults to eng; combinations such as eng+swe require matching traineddata on the MCP host. Prefer this to an image for terminal text. Does not establish screenshot coordinates for mouse actions.", true, owner.getScreenText)
-		addTool(server, owner, "execute_and_read", "Type command plus Enter in one raw keyboard action, wait for output, then capture a fresh frame and extract text with local Tesseract OCR, optionally limited to a region in screenshot pixels. Language defaults to eng; combinations such as eng+swe require matching traineddata on the MCP host. The wait is cancellable, defaults to 1 second and accepts 0 through 60 seconds; a fresh frame does not prove the command has completed. Does not establish screenshot coordinates. Consult setup before entering target commands.", false, owner.executeAndRead)
+		addTool(server, owner, "get_screen_text", "Read text with local Tesseract from a required region in screenshot pixels. Choose the text area, not the whole desktop. Language defaults to eng; combinations such as eng+swe need matching traineddata. Does not establish screenshot coordinates for mouse actions.", true, owner.getScreenText)
+		addTool(server, owner, "calibrate_keyboard", "Match a built-in keyboard map with two exact Tesseract eng probes. Run this call by itself. Requires a visible, focused empty terminal prompt in the screen's top half. Finds the changed input area automatically; no bounding box needed. Clears with End then Ctrl+Home (PowerShell) or Ctrl+U (POSIX), verifies clearing, never presses Enter; restores the original map on failure. Custom maps require manual verification. Does not detect the target OS.", false, owner.calibrateKeyboard)
+		addTool(server, owner, "execute_and_read", "Type command plus Enter, wait, then OCR its output in a required screenshot-pixel region. Verify terminal focus and keyboard mapping first. Wait defaults to 1 second (0 through 60); a fresh frame does not prove completion. Language defaults to eng; other languages need traineddata. Does not establish screenshot coordinates.", false, owner.executeAndRead)
 	}
 	return server
 }
@@ -157,7 +170,7 @@ func addTool[In any](server *mcp.Server, owner *toolServer, name, description st
 				return nil, nil, err
 			}
 		}
-		if inputTool || name == "execute_and_read" {
+		if inputTool || name == "execute_and_read" || name == "set_keyboard_layout" {
 			state := owner.state(request.Session)
 			unlock, err := state.lockAction(ctx)
 			if err != nil {

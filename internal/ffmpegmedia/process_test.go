@@ -137,3 +137,31 @@ func TestProcessRejectsCanceledStartup(t *testing.T) {
 		t.Fatal("process started after startup cancellation")
 	}
 }
+
+func TestProcessDrainsFiniteFFmpegOutput(t *testing.T) {
+	ffmpegRequired(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	var cmd *exec.Cmd
+	var data []byte
+	owner, err := startProcess(ctx, "fixture", func(lifetime context.Context) *exec.Cmd {
+		cmd = exec.CommandContext(lifetime, "ffmpeg", "-hide_banner", "-loglevel", "error",
+			"-f", "lavfi", "-i", "testsrc=size=32x24:rate=3", "-frames:v", "3",
+			"-pix_fmt", "rgb24", "-f", "rawvideo", "pipe:1")
+		return cmd
+	}, func(pipe io.Reader, ready func()) error {
+		var err error
+		data, err = io.ReadAll(pipe)
+		if err == nil {
+			ready()
+		}
+		return err
+	}, func(error) {})
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner.close()
+	if len(data) != 3*32*24*3 || cmd.ProcessState == nil || !cmd.ProcessState.Success() {
+		t.Fatalf("finite output was truncated or not reaped: bytes=%d state=%v", len(data), cmd.ProcessState)
+	}
+}

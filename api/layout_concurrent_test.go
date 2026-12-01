@@ -60,7 +60,7 @@ func TestConcurrentKeyboardLayoutSelectionOverTCP(t *testing.T) {
 			for _, request := range []struct{ method, params string }{
 				{"get_device_info", `{}`},
 				{"list_keyboard_layouts", `{}`},
-				{"type_text", `{"text":"a","char_delay_ms":0}`},
+				{"type_text", `{"text":"a"}`},
 				{"send_key", `{"key":"a"}`},
 				{"send_key_sequence", `{"steps":[{"key":"a","delay_ms":0}],"default_delay_ms":0}`},
 			} {

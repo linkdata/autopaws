@@ -107,7 +107,7 @@ type snapshotResult struct {
 // New validates settings without discovering or opening hardware. An empty
 // selected Device permits later selection while keyboard input remains usable.
 func New(options Options) (*Manager, error) {
-	if options.Width == 0 || options.Height == 0 || options.ScreenWidth < 0 || options.ScreenHeight < 0 || options.IdleTimeout < 0 || numericPath(options.Device) {
+	if (options.Width == 0) != (options.Height == 0) || options.ScreenWidth < 0 || options.ScreenHeight < 0 || options.IdleTimeout < 0 || numericPath(options.Device) {
 		return nil, ErrOptions
 	}
 	var recoveryDelay time.Duration
@@ -561,15 +561,29 @@ func (manager *Manager) read(run *stream, source Source) error {
 		manager.deliverySequence++
 		deliverySequence := manager.deliverySequence
 		manager.mu.Unlock()
-		processed, err := processor.process(frame.Data, Metadata{Width: int(format.Width), Height: int(format.Height), Generation: run.generation, TimestampNS: timestamp, TimestampFlags: frame.Flags, Sequence: frame.Sequence, DeliverySequence: deliverySequence}, needSnapshot)
+		data := frame.Data
+		if frame.Image != nil {
+			bounds := frame.Image.Bounds()
+			if bounds.Dx() != int(format.Width) || bounds.Dy() != int(format.Height) {
+				return fmt.Errorf("raw image size %dx%d differs from capture size %dx%d", bounds.Dx(), bounds.Dy(), format.Width, format.Height)
+			}
+			data, err = encodeJPEG(frame.Image)
+			if err != nil {
+				return fmt.Errorf("encode raw capture JPEG: %w", err)
+			}
+		}
+		processed, err := processor.process(data, Metadata{Width: int(format.Width), Height: int(format.Height), Generation: run.generation, TimestampNS: timestamp, TimestampFlags: frame.Flags, Sequence: frame.Sequence, DeliverySequence: deliverySequence}, needSnapshot, frame.Image)
 		if err != nil {
+			if errors.Is(err, errInvalidCaptureImage) {
+				return err
+			}
 			continue // Corrupt warmup/candidates do not terminate capture.
 		}
 		var snapshot Snapshot
 		if needSnapshot {
 			snapshot, err = processed.Snapshot()
 			if err != nil {
-				continue
+				return fmt.Errorf("capture snapshot: %w", err)
 			}
 		}
 		if observe := run.settings.OnFrame; observe != nil {

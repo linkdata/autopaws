@@ -25,6 +25,7 @@ const canvas = byID("screen");
 const context = canvas.getContext("2d", {alpha: false});
 const message = byID("message");
 const status = byID("status");
+const resolution = byID("resolution");
 const shortcutButtons = [byID("ctrl-alt-del"), byID("alt-tab")];
 let socket = null;
 let reconnectTimer = null;
@@ -67,6 +68,7 @@ const frames = createFrameGuard({onReset() {
   // needing a replacement image or guessing coordinates for a later mouseup.
   input.discard();
   displayedRevision = null;
+  resolution.textContent = "Capture: —";
   canvas.width = 1;
   canvas.height = 1;
   context?.clearRect(0, 0, 1, 1);
@@ -122,6 +124,11 @@ function updateControls() {
   canvas.style.cursor = input.enabled && pointerReady() ? (localCursor ? "crosshair" : "none") : "default";
 }
 
+function displayPixelRatio() {
+  return Number.isFinite(window.devicePixelRatio) && window.devicePixelRatio > 0 ?
+    window.devicePixelRatio : 1;
+}
+
 function updateLayout() {
   const fullscreen = Boolean(document.fullscreenElement);
   viewport.style.top = fullscreen ? "0px" : `${toolbar.offsetHeight + 24}px`;
@@ -129,15 +136,25 @@ function updateLayout() {
   const visible = frames.visible;
   if (visible === null) return;
   const {width, height} = visible.crop;
-  const scale = nativeSize ? 1 : Math.min(viewport.clientWidth / width, viewport.clientHeight / height);
+  const ratio = displayPixelRatio();
+  const bounds = viewport.getBoundingClientRect();
+  // Work in display pixels: CSS pixels can span several display pixels, and
+  // fractional viewport origins must not offset the capture between pixels.
+  const firstX = Math.ceil(bounds.left * ratio);
+  const firstY = Math.ceil(bounds.top * ratio);
+  const availableWidth = Math.max(1, Math.floor((bounds.left + viewport.clientWidth) * ratio) - firstX);
+  const availableHeight = Math.max(1, Math.floor((bounds.top + viewport.clientHeight) * ratio) - firstY);
+  const scale = nativeSize ? 1 : Math.min(1, availableWidth / width, availableHeight / height);
   const displayWidth = Math.max(1, Math.floor(width * scale));
   const displayHeight = Math.max(1, Math.floor(height * scale));
-  canvas.style.width = `${displayWidth}px`;
-  canvas.style.height = `${displayHeight}px`;
-  // Integer origins keep the first and last visible CSS pixels addressable
-  // on a DPR1 display, including when centering leaves an odd spare pixel.
-  canvas.style.left = `${Math.max(0, Math.floor((viewport.clientWidth - displayWidth) / 2))}px`;
-  canvas.style.top = `${Math.max(0, Math.floor((viewport.clientHeight - displayHeight) / 2))}px`;
+  canvas.style.width = `${displayWidth / ratio}px`;
+  canvas.style.height = `${displayHeight / ratio}px`;
+  canvas.style.imageRendering = scale === 1 ? "pixelated" : "auto";
+  const offset = (start, first, available, display, scroll) =>
+    Math.round(first + Math.max(0, Math.floor((available - display) / 2)) - scroll * ratio) /
+      ratio - start + scroll;
+  canvas.style.left = `${offset(bounds.left, firstX, availableWidth, displayWidth, viewport.scrollLeft)}px`;
+  canvas.style.top = `${offset(bounds.top, firstY, availableHeight, displayHeight, viewport.scrollTop)}px`;
 }
 
 function explainCapability(name, text) {
@@ -157,14 +174,14 @@ function connectionStatus(text, className) {
   status.className = `status ${className}`;
 }
 
-async function decodeJPEG(payload) {
-  const blob = new Blob([payload], {type: "image/jpeg"});
+async function decodeImage(payload, mimeType) {
+  const blob = new Blob([payload], {type: mimeType});
   if (typeof createImageBitmap === "function") return createImageBitmap(blob);
   return new Promise((resolve, reject) => {
     const image = new Image();
     const url = URL.createObjectURL(blob);
     image.onload = () => { URL.revokeObjectURL(url); resolve(image); };
-    image.onerror = () => { URL.revokeObjectURL(url); reject(new Error("JPEG decode failed")); };
+    image.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Image decode failed")); };
     image.src = url;
   });
 }
@@ -178,9 +195,9 @@ async function decodePending() {
   decoding = true;
   let image;
   try {
-    image = await decodeJPEG(item.frame.payload);
+    image = await decodeImage(item.frame.payload, item.frame.mimeType);
     if (image.width !== item.frame.width || image.height !== item.frame.height) {
-      throw new Error("JPEG dimensions differ from frame metadata");
+      throw new Error("Image dimensions differ from frame metadata");
     }
     if (document.hidden || !frames.commit(token)) return;
     displayedRevision = item.mappingRevision;
@@ -189,6 +206,7 @@ async function decodePending() {
     if (canvas.height !== crop.height) canvas.height = crop.height;
     context.drawImage(image, crop.x, crop.y, crop.width, crop.height,
       0, 0, crop.width, crop.height);
+    resolution.textContent = `Capture: ${item.frame.width}×${item.frame.height}`;
     message.hidden = true;
     renderedFrames++;
     updateLayout();
@@ -197,7 +215,7 @@ async function decodePending() {
   } finally {
     image?.close?.();
     decoding = false;
-    // Exactly one decode and one latest pending JPEG are retained. Completing
+    // Exactly one decode and one latest pending image are retained. Completing
     // a same-generation decode can display while the next one waits, so a slow
     // decoder cannot be starved by a continuously arriving stream.
     void decodePending();
@@ -291,7 +309,7 @@ function pointerPosition(event) {
   const visible = frames.visible;
   if (!visible) return null;
   return mapPointer(event.clientX, event.clientY, canvas.getBoundingClientRect(),
-    visible.crop.width, visible.crop.height);
+    visible.crop.width, visible.crop.height, displayPixelRatio());
 }
 
 viewport.addEventListener("keydown", event => {
@@ -468,7 +486,12 @@ window.addEventListener("resize", () => {
   }
   updateLayout();
 });
-if (typeof ResizeObserver === "function") new ResizeObserver(updateLayout).observe(toolbar);
+viewport.addEventListener("scroll", updateLayout, {passive: true});
+if (typeof ResizeObserver === "function") {
+  const observer = new ResizeObserver(updateLayout);
+  observer.observe(toolbar);
+  observer.observe(viewport);
+}
 
 window.addEventListener("pagehide", () => {
   leaving = true;

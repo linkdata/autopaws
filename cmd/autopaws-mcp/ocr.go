@@ -5,9 +5,10 @@ import (
 	"context"
 	"fmt"
 	"image"
-	"image/jpeg"
+	"image/color"
 	"os/exec"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
 	"unicode"
@@ -16,11 +17,11 @@ import (
 const ocrTimeout = 15 * time.Second
 
 func extractOCR(ctx context.Context, executable string, data []byte, input ocrInput) (string, error) {
-	img, err := jpeg.Decode(bytes.NewReader(data))
+	img, _, err := image.Decode(bytes.NewReader(data))
 	if err != nil {
-		return "", fmt.Errorf("decode OCR JPEG: %w", err)
+		return "", fmt.Errorf("decode OCR image: %w", err)
 	}
-	img, err = cropOCRImage(img, input.Region)
+	img, err = cropOCRImage(img, &input.Region)
 	if err != nil {
 		return "", err
 	}
@@ -35,7 +36,7 @@ func extractOCR(ctx context.Context, executable string, data []byte, input ocrIn
 	return postprocessOCR(text), nil
 }
 
-// JPEG luminance is already grayscale. Preserve it without contrast/threshold
+// Preserve JPEG luminance and convert RGB pixels to grayscale without contrast
 // changes, invert dark backgrounds, then replicate each pixel into a 2x2 block.
 func preparePGM(img image.Image) ([]byte, error) {
 	bounds := img.Bounds()
@@ -48,8 +49,26 @@ func preparePGM(img image.Image) ([]byte, error) {
 		luma = func(x, y int) byte { return img.Y[img.YOffset(x, y)] }
 	case *image.Gray:
 		luma = func(x, y int) byte { return img.Pix[img.PixOffset(x, y)] }
+	case *image.RGBA:
+		luma = func(x, y int) byte {
+			i := img.PixOffset(x, y)
+			p := img.Pix[i : i+4 : i+4]
+			r, g, b := uint32(p[0])*0x101, uint32(p[1])*0x101, uint32(p[2])*0x101
+			return byte((19595*r + 38470*g + 7471*b + 1<<15) >> 24)
+		}
+	case *image.NRGBA:
+		luma = func(x, y int) byte {
+			i := img.PixOffset(x, y)
+			p := img.Pix[i : i+4 : i+4]
+			a := uint32(p[3])
+			// Match color.NRGBA.RGBA's 16-bit premultiplication before luma.
+			r, g, b := uint32(p[0])*0x101*a/0xff, uint32(p[1])*0x101*a/0xff, uint32(p[2])*0x101*a/0xff
+			return byte((19595*r + 38470*g + 7471*b + 1<<15) >> 24)
+		}
+	case *image.CMYK:
+		return nil, fmt.Errorf("unsupported OCR image color model %T", img)
 	default:
-		return nil, fmt.Errorf("unsupported OCR JPEG color model %T", img)
+		luma = func(x, y int) byte { return color.GrayModel.Convert(img.At(x, y)).(color.Gray).Y }
 	}
 	var sum uint64
 	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
@@ -77,13 +96,17 @@ func preparePGM(img image.Image) ([]byte, error) {
 }
 
 func runTesseract(ctx context.Context, executable string, pgm []byte, language string, timeout time.Duration) (string, error) {
+	return runTesseractPSM(ctx, executable, pgm, language, timeout, 6)
+}
+
+func runTesseractPSM(ctx context.Context, executable string, data []byte, language string, timeout time.Duration, pageSegmentation int) (string, error) {
 	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	if language == "" {
 		language = "eng"
 	}
-	command := exec.CommandContext(ctx, executable, "stdin", "stdout", "--oem", "3", "--psm", "6", "-l", language)
-	command.Stdin = bytes.NewReader(pgm)
+	command := exec.CommandContext(ctx, executable, "stdin", "stdout", "--oem", "3", "--psm", strconv.Itoa(pageSegmentation), "-l", language)
+	command.Stdin = bytes.NewReader(data)
 	var stdout, stderr bytes.Buffer
 	command.Stdout, command.Stderr = &stdout, &stderr
 	// Reap the process and bound inherited-pipe waits after cancellation/exit.

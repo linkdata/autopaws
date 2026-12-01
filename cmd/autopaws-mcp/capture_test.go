@@ -38,6 +38,68 @@ func unitJPEG(t *testing.T) []byte {
 	return output.Bytes()
 }
 
+func TestCaptureJPEG(t *testing.T) {
+	jpegData := unitJPEG(t)
+	for _, test := range []struct {
+		name, mimeType string
+		data           []byte
+		wantError      bool
+	}{
+		{name: "optional MIME", data: jpegData},
+		{name: "explicit JPEG MIME", mimeType: "image/jpeg", data: jpegData},
+		{name: "wrong MIME", mimeType: "image/gif", data: jpegData, wantError: true},
+		{name: "unsupported payload", mimeType: "image/jpeg", data: []byte("GIF89a"), wantError: true},
+		{name: "missing payload", wantError: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			owner := &toolServer{sessions: map[*mcp.ServerSession]*screenState{nil: {}}}
+			owner.options.CaptureLogDir = t.TempDir()
+			owner.caller = unitCaller(func(_ context.Context, method string, _, output any) error {
+				if method != "capture_frame" {
+					t.Fatalf("unexpected method %s", method)
+				}
+				return unitAssign(output, map[string]any{"jpeg_b64": test.data, "mime_type": test.mimeType, "width": 5, "height": 3, "target_width": 5, "target_height": 3})
+			})
+			result, err := owner.captureScreen(t.Context(), &mcp.CallToolRequest{}, struct{}{})
+			if test.wantError {
+				if err == nil {
+					t.Fatal("invalid JPEG accepted")
+				}
+				if _, err := owner.state(nil).snapshot(); err == nil {
+					t.Fatal("invalid image committed coordinates")
+				}
+				return
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			part := result.Content[0].(*mcp.ImageContent)
+			if part.MIMEType != "image/jpeg" || !bytes.Equal(part.Data, jpegData) {
+				t.Fatalf("MCP JPEG changed: %+v", part)
+			}
+			entries, err := os.ReadDir(owner.options.CaptureLogDir)
+			if err != nil || len(entries) != 1 || filepath.Ext(entries[0].Name()) != ".jpg" {
+				t.Fatalf("capture log: %v %v", entries, err)
+			}
+			logged, err := os.ReadFile(filepath.Join(owner.options.CaptureLogDir, entries[0].Name()))
+			if err != nil || !bytes.Equal(logged, jpegData) {
+				t.Fatalf("capture log changed JPEG bytes: %v", err)
+			}
+		})
+	}
+}
+
+func TestKeyboardProbeImageAcceptsJPEG(t *testing.T) {
+	data := unitJPEG(t)
+	owner := &toolServer{caller: unitCaller(func(_ context.Context, _ string, _, output any) error {
+		return unitAssign(output, map[string]any{"jpeg_b64": data, "width": 5, "height": 3, "target_width": 5, "target_height": 3})
+	})}
+	img, err := owner.keyboardProbeImage(t.Context())
+	if err != nil || img.Bounds() != image.Rect(0, 0, 5, 3) {
+		t.Fatalf("JPEG keyboard probe=%v %v", img, err)
+	}
+}
+
 func TestCaptureValidatesBeforeCommitting(t *testing.T) {
 	jpegData := unitJPEG(t)
 	failure := errors.New("API unavailable")
@@ -119,7 +181,7 @@ func TestCaptureUsesSnapshotTargetDimensionsAndLegacyFallback(t *testing.T) {
 				return unitAssign(output, map[string]any{"config": map[string]int{"screen_width": 1920, "screen_height": 1080}})
 			})}
 			frame, err := owner.capture(t.Context(), "capture_screen")
-			if err != nil || !bytes.Equal(frame.jpeg, jpegData) || frame.dimensions != (screenDimensions{5, 3, 1920, 1080, nil}) {
+			if err != nil || !bytes.Equal(frame.data, jpegData) || frame.dimensions != (screenDimensions{5, 3, 1920, 1080, nil}) {
 				t.Fatalf("capture = %+v, %v", frame, err)
 			}
 			want := []string{"capture_frame"}
@@ -202,7 +264,7 @@ func TestCaptureHelperDoesNotCommitAndOldCaptureCannotRestoreState(t *testing.T)
 		return unitAssign(output, map[string]any{"config": map[string]int{"screen_width": 1920, "screen_height": 1080}})
 	})
 	frame, err := owner.capture(context.Background(), "future_ocr")
-	if err != nil || !bytes.Equal(frame.jpeg, jpegData) {
+	if err != nil || !bytes.Equal(frame.data, jpegData) {
 		t.Fatalf("capture helper=%+v,%v", frame, err)
 	}
 	if _, err := state.snapshot(); err == nil {

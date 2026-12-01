@@ -22,7 +22,10 @@ func TestExecuteAndReadCancelsWaitBeforeCapture(t *testing.T) {
 			return unitAssign(output, map[string]bool{"typed": true})
 		})}
 		done := make(chan error, 1)
-		go func() { _, err := owner.executeAndRead(ctx, nil, executeInput{Command: "hello"}); done <- err }()
+		go func() {
+			_, err := owner.executeAndRead(ctx, nil, executeInput{ocrInput: ocrInput{Region: screenRegion{Width: 1, Height: 1}}, Command: "hello"})
+			done <- err
+		}()
 		<-typed
 		synctest.Wait() // The command finished and the handler is waiting on its timer.
 		cancel()
@@ -38,13 +41,15 @@ func TestExecuteAndReadRejectsBeforeTypingAndPreservesInputFailure(t *testing.T)
 		t.Fatal("invalid wait typed input")
 		return nil
 	})}
-	if _, err := owner.executeAndRead(t.Context(), &mcp.CallToolRequest{}, executeInput{WaitSeconds: &invalid}); err == nil {
+	input := executeInput{ocrInput: ocrInput{Region: screenRegion{Width: 1, Height: 1}}, WaitSeconds: &invalid}
+	if _, err := owner.executeAndRead(t.Context(), &mcp.CallToolRequest{}, input); err == nil {
 		t.Fatal("invalid wait accepted")
 	}
 	failure := errors.New("input unavailable")
 	owner.caller = unitCaller(func(context.Context, string, any, any) error { return failure })
 	zero := 0.0
-	if _, err := owner.executeAndRead(t.Context(), nil, executeInput{WaitSeconds: &zero}); !errors.Is(err, failure) {
+	input.WaitSeconds = &zero
+	if _, err := owner.executeAndRead(t.Context(), nil, input); !errors.Is(err, failure) {
 		t.Fatalf("input failure lost=%v", err)
 	}
 }

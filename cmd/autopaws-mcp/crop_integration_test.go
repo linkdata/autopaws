@@ -130,11 +130,11 @@ func TestCaptureCropPreservesMCPClickCoordinates(t *testing.T) {
 			if !ok {
 				t.Fatalf("capture_screen returned %T instead of an image", result.Content[0])
 			}
-			config, err := jpeg.DecodeConfig(bytes.NewReader(screenshot.Data))
+			config, format, err := image.DecodeConfig(bytes.NewReader(screenshot.Data))
 			if err != nil {
 				t.Fatal(err)
 			}
-			if config.Width != 128 || config.Height != test.screenHeight {
+			if (format != "jpeg" || screenshot.MIMEType != "image/jpeg") || config.Width != 128 || config.Height != test.screenHeight {
 				t.Errorf("screenshot = %dx%d, want 128x%d", config.Width, config.Height, test.screenHeight)
 			}
 			sdkTool(t, session, "mouse_click", map[string]any{"x": 32, "y": 24}, false)

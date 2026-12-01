@@ -9,6 +9,9 @@
 #define I(n) printf(#n "=0x%lx\n", (unsigned long)(n))
 
 int main(void) {
+    S(v4l2_frmsizeenum);
+    O(v4l2_frmsizeenum, index); O(v4l2_frmsizeenum, pixel_format);
+    O(v4l2_frmsizeenum, type); O(v4l2_frmsizeenum, discrete);
     S(v4l2_capability);
     O(v4l2_capability, driver); O(v4l2_capability, card);
     O(v4l2_capability, bus_info); O(v4l2_capability, version);
@@ -32,6 +35,8 @@ int main(void) {
     O(v4l2_buffer, m); O(v4l2_buffer, length); O(v4l2_buffer, request_fd);
     S(timeval); O(timeval, tv_sec); O(timeval, tv_usec);
     I(VIDIOC_QUERYCAP); I(VIDIOC_ENUM_FMT); I(VIDIOC_S_FMT); I(VIDIOC_REQBUFS);
+    I(VIDIOC_ENUM_FRAMESIZES); I(V4L2_FRMSIZE_TYPE_DISCRETE);
+    I(V4L2_FRMSIZE_TYPE_CONTINUOUS); I(V4L2_FRMSIZE_TYPE_STEPWISE);
     I(VIDIOC_QUERYBUF); I(VIDIOC_QBUF); I(VIDIOC_DQBUF); I(VIDIOC_STREAMON); I(VIDIOC_STREAMOFF);
     I(V4L2_BUF_TYPE_VIDEO_CAPTURE); I(V4L2_MEMORY_MMAP); I(VIDEO_MAX_FRAME); I(V4L2_BUF_FLAG_ERROR);
     I(V4L2_CAP_VIDEO_CAPTURE); I(V4L2_CAP_STREAMING); I(V4L2_CAP_DEVICE_CAPS);
@@ -39,5 +44,28 @@ int main(void) {
     I(V4L2_BUF_FLAG_TIMESTAMP_MONOTONIC); I(V4L2_BUF_FLAG_TIMESTAMP_COPY);
     I(V4L2_BUF_FLAG_TSTAMP_SRC_MASK); I(V4L2_BUF_FLAG_TSTAMP_SRC_EOF); I(V4L2_BUF_FLAG_TSTAMP_SRC_SOE);
     I(V4L2_PIX_FMT_MJPEG);
+    I(V4L2_PIX_FMT_RGB24);
+    I(V4L2_PIX_FMT_BGR24);
+    I(V4L2_PIX_FMT_YUYV);
+    I(V4L2_PIX_FMT_UYVY);
+    I(V4L2_PIX_FMT_NV12);
+    I(V4L2_PIX_FMT_PRIV_MAGIC);
+    I(V4L2_FIELD_NONE);
+    I(V4L2_COLORSPACE_DEFAULT);
+    I(V4L2_COLORSPACE_SMPTE170M);
+    I(V4L2_COLORSPACE_REC709);
+    I(V4L2_COLORSPACE_470_SYSTEM_M);
+    I(V4L2_COLORSPACE_470_SYSTEM_BG);
+    I(V4L2_COLORSPACE_JPEG);
+    I(V4L2_COLORSPACE_SRGB);
+    I(V4L2_YCBCR_ENC_DEFAULT);
+    I(V4L2_YCBCR_ENC_601);
+    I(V4L2_YCBCR_ENC_709);
+    I(V4L2_QUANTIZATION_DEFAULT);
+    I(V4L2_QUANTIZATION_FULL_RANGE);
+    I(V4L2_QUANTIZATION_LIM_RANGE);
+    I(V4L2_XFER_FUNC_DEFAULT);
+    I(V4L2_XFER_FUNC_709);
+    I(V4L2_XFER_FUNC_SRGB);
     return 0;
 }

@@ -22,6 +22,7 @@ import (
 	"github.com/linkdata/autopaws/capture"
 	"github.com/linkdata/autopaws/hid"
 	"github.com/linkdata/autopaws/internal/token"
+	"github.com/linkdata/autopaws/v4l2"
 )
 
 // ErrOptions indicates invalid server options or missing dependencies.
@@ -29,8 +30,9 @@ var ErrOptions = errors.New("invalid web options")
 
 // Options configures viewer pacing, authentication, logging and audio.
 //
-// Zero FPS uses 20; zero WriteTimeout uses one second. No send has an unbounded
-// application wait. Nil loggers disable their respective records.
+// Zero FPS uses 20; zero WriteTimeout uses one second. Video's minimum budget
+// is one second plus its payload size at 1 MiB/s, capped at 33 seconds.
+// Nil loggers disable their respective records.
 type Options struct {
 	Token             string
 	FPS               int
@@ -239,8 +241,12 @@ func serveAsset(output http.ResponseWriter, request *http.Request) {
 	http.ServeContent(output, request, "", time.Time{}, bytes.NewReader(data))
 }
 
-func (server *Server) writeMessage(ctx context.Context, conn socket, kind websocket.MessageType, parts ...[]byte) error {
-	ctx, cancel := context.WithTimeout(ctx, server.options.WriteTimeout)
+func videoWriteTimeout(base time.Duration, payloadBytes int) time.Duration {
+	return max(base, time.Second+time.Duration(min(payloadBytes, v4l2.MaxImageBytes))*time.Second/(1<<20))
+}
+
+func (server *Server) writeMessage(ctx context.Context, conn socket, kind websocket.MessageType, timeout time.Duration, parts ...[]byte) error {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
 	defer cancel()
 	writer, err := conn.Writer(ctx, kind)
 	if err != nil {

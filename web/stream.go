@@ -102,7 +102,7 @@ func (server *Server) write(ctx context.Context, conn socket, videoSubscription 
 			}
 		}
 		if !configured || view.config != lastConfig || mappingChange || mappingState != lastMapping || detail != lastDetail {
-			if err := server.writeMessage(ctx, conn, websocket.MessageText, audioConfigMessage(view.config, pointer)); err != nil {
+			if err := server.writeMessage(ctx, conn, websocket.MessageText, server.options.WriteTimeout, audioConfigMessage(view.config, pointer)); err != nil {
 				return err
 			}
 			lastConfig, configured = view.config, true
@@ -129,14 +129,14 @@ func (server *Server) write(ctx context.Context, conn socket, videoSubscription 
 					continue
 				}
 				header := audioHeader(block)
-				if err := server.writeMessage(ctx, conn, websocket.MessageBinary, header[:], block.Data); err != nil {
+				if err := server.writeMessage(ctx, conn, websocket.MessageBinary, server.options.WriteTimeout, header[:], block.Data); err != nil {
 					return fmt.Errorf("write audio: %w", err)
 				}
 				continue
 			}
 		}
 		if pendingVideo != nil && !time.Now().Before(nextVideo) {
-			// If audio occupied the writer, replace its held JPEG with the
+			// If audio occupied the writer, replace its held image with the
 			// newest frame already waiting in the original one-slot channel.
 			select {
 			case event, ok := <-videoSubscription.Events():
@@ -179,13 +179,14 @@ func (server *Server) write(ctx context.Context, conn socket, videoSubscription 
 			sequence = metadata.DeliverySequence
 			header := videoHeader(metadata, sequence)
 			started := time.Now()
-			if err := server.writeMessage(ctx, conn, websocket.MessageBinary, header[:], pendingVideo.JPEG()); err != nil {
+			payload := pendingVideo.JPEG()
+			if err := server.writeMessage(ctx, conn, websocket.MessageBinary, videoWriteTimeout(server.options.WriteTimeout, len(payload)), header[:], payload); err != nil {
 				return fmt.Errorf("write video: %w", err)
 			}
 			pendingVideo = nil
 			nextVideo = time.Now().Add(time.Second / time.Duration(server.options.FPS))
 			if audioSubscription != nil && time.Since(started) >= alsa.ServerQueueBudget {
-				// A long JPEG send must not drain its accumulated audio burst.
+				// A long video send must not drain its accumulated audio burst.
 				// Remove the old queue before creating the new empty one.
 				audioSubscription.Close()
 				audioSubscription = nil

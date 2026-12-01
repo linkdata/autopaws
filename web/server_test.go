@@ -77,10 +77,10 @@ func TestWebSocketVideoUsesSharedCaptureAndUnchangedJPEG(t *testing.T) {
 	fixture := newFixture(t, Options{FPS: 120})
 	conn := dialViewer(t, fixture)
 	receive(t, fixture.source.opened)
-	jpegData := sourceJPEG(t)
-	fixture.source.frames <- sourceFrame(jpegData, 100)
+	imageData := sourceJPEG(t)
+	fixture.source.frames <- sourceFrame(imageData, 100)
 	kind, data := readViewer(t, conn)
-	if kind != websocket.MessageBinary || len(data) != mediaHeaderSize+len(jpegData) || !bytes.Equal(data[mediaHeaderSize:], jpegData) {
+	if kind != websocket.MessageBinary || len(data) != mediaHeaderSize+len(imageData) || !bytes.Equal(data[mediaHeaderSize:], imageData) {
 		t.Fatal("viewer JPEG was re-encoded or framed incorrectly")
 	}
 	if binary.LittleEndian.Uint64(data[8:]) != 1 || binary.LittleEndian.Uint64(data[16:]) != 1 || binary.LittleEndian.Uint32(data[32:]) != 128 || binary.LittleEndian.Uint32(data[36:]) != 96 || binary.LittleEndian.Uint32(data[44:]) != 12 || binary.LittleEndian.Uint32(data[52:]) != 72 {
@@ -89,7 +89,7 @@ func TestWebSocketVideoUsesSharedCaptureAndUnchangedJPEG(t *testing.T) {
 	if !fixture.capture.Info().Running {
 		t.Fatal("connected client did not keep shared capture running")
 	}
-	fixture.source.frames <- sourceFrame(jpegData, 0) // Source sequence may reset.
+	fixture.source.frames <- sourceFrame(imageData, 0) // Source sequence may reset.
 	_, data = readViewer(t, conn)
 	if binary.LittleEndian.Uint64(data[16:]) != 2 {
 		t.Fatal("delivery sequence reused the resetting raw source sequence")
@@ -270,7 +270,16 @@ func TestSlowWriterSkipsFramesAndDoesNotBlockOtherClients(t *testing.T) {
 		go func() { fixture.server.serveConnection(fast); close(fastDone) }()
 		receive(t, slow.output)
 		receive(t, fast.output)
-		data := sourceJPEG(t)
+		// Legal COM segments exercise large JPEG writes without a huge image.
+		jpegData := sourceJPEG(t)
+		data := bytes.Clone(jpegData[:2])
+		for remaining := 2 << 20; remaining > 0; {
+			size := min(remaining, 65533)
+			data = append(data, 0xff, 0xfe, byte((size+2)>>8), byte(size+2))
+			data = append(data, make([]byte, size)...)
+			remaining -= size
+		}
+		data = append(data, jpegData[2:]...)
 		fixture.source.frames <- sourceFrame(data, 1)
 		receive(t, blocked)
 		first := receive(t, fast.output)
@@ -278,9 +287,7 @@ func TestSlowWriterSkipsFramesAndDoesNotBlockOtherClients(t *testing.T) {
 			t.Fatal("fast client did not receive first frame")
 		}
 		for sequence := uint32(2); sequence <= 3; sequence++ {
-			tagged := append(bytes.Clone(data[:2]), 0xff, 0xfe, 0, 3, byte(sequence))
-			tagged = append(tagged, data[2:]...)
-			fixture.source.frames <- sourceFrame(tagged, sequence)
+			fixture.source.frames <- sourceFrame(data, sequence)
 		}
 		synctest.Wait()
 		time.Sleep(49 * time.Millisecond)
@@ -291,10 +298,16 @@ func TestSlowWriterSkipsFramesAndDoesNotBlockOtherClients(t *testing.T) {
 		}
 		time.Sleep(time.Millisecond)
 		second := receive(t, fast.output)
-		if binary.LittleEndian.Uint64(second.data[16:]) != 3 || second.data[mediaHeaderSize+6] != 3 {
+		if binary.LittleEndian.Uint64(second.data[16:]) != 3 || !bytes.Equal(second.data[mediaHeaderSize:], data) {
 			t.Fatal("fast writer did not take newest queued source frame")
 		}
 		time.Sleep(time.Second)
+		select {
+		case <-slowDone:
+			t.Fatal("large JPEG write retained the one-second deadline")
+		default:
+		}
+		time.Sleep(videoWriteTimeout(fixture.server.options.WriteTimeout, len(data)))
 		receive(t, slowDone)
 		select {
 		case <-fast.closed:

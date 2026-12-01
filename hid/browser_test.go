@@ -260,17 +260,26 @@ func TestBrowserShortcutSharesGateAndRestoresHeldState(t *testing.T) {
 		controller, keyboard, transport := keyboardFixture(t, "us104")
 		mouse, _ := NewMouse(controller, MouseOptions{Width: 2, Height: 2})
 		browser := NewBrowser(controller, mouse)
+		entered, release := make(chan struct{}), make(chan struct{})
+		transport.writeHook = func(_ context.Context, n int, _ []byte) error {
+			if n == 1 {
+				close(entered)
+				<-release
+			}
+			return nil
+		}
 		shortcut := make(chan error, 1)
 		go func() {
 			shortcut <- browser.Shortcut(t.Context(), []string{"ControlLeft", "AltLeft", "Delete", "Delete"})
 		}()
-		synctest.Wait()
+		<-entered
 		api := make(chan error, 1)
 		go func() { api <- keyboard.SendKey(t.Context(), "z", nil) }()
 		synctest.Wait()
 		if got := browserFrames(transport); len(got) != 1 || !bytes.Equal(got[0], ch9329.Keyboard(5, 0x4c)) {
-			t.Fatal("API action interleaved the shortcut hold")
+			t.Fatal("API action interleaved the shortcut reports")
 		}
+		close(release)
 		if err := <-shortcut; err != nil {
 			t.Fatal(err)
 		}
@@ -344,11 +353,13 @@ func TestBrowserDirtyFailureCleanupSuppressesDisconnectRetry(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		browser, transport := browserFixture(t, "relative")
 		ctx, cancel := context.WithCancel(t.Context())
-		done := make(chan error, 1)
-		go func() { done <- browser.Shortcut(ctx, []string{"AltLeft", "Tab"}) }()
-		time.Sleep(5 * time.Millisecond)
-		cancel()
-		if err := <-done; !errors.Is(err, context.Canceled) {
+		transport.writeHook = func(_ context.Context, n int, _ []byte) error {
+			if n == 1 {
+				cancel()
+			}
+			return nil
+		}
+		if err := browser.Shortcut(ctx, []string{"AltLeft", "Tab"}); !errors.Is(err, context.Canceled) {
 			t.Fatal(err)
 		}
 		prepares, writes, _, _ := transport.snapshot()

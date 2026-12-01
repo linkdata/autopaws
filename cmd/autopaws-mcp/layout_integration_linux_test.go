@@ -49,7 +49,7 @@ func TestRealMCPKeyboardLayoutSwitchesWithinOneSession(t *testing.T) {
 		if _, preparesAfter, _ := fixture.transport.snapshot(); preparesAfter != preparesBefore {
 			t.Fatal("layout selection prepared hardware")
 		}
-		realMCPSuccess(t, realMCPCall(fixture, "type_text", map[string]any{"text": "@", "raw": true, "char_delay_ms": 0}))
+		realMCPSuccess(t, realMCPCall(fixture, "type_text", map[string]any{"text": "@", "raw": true}))
 		wantFrames = append(wantFrames, ch9329.Keyboard(tc.modifier, 0x1f), ch9329.Keyboard(0))
 		realMCPRequireFrames(t, fixture.transport, wantFrames...)
 	}

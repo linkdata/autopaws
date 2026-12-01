@@ -17,10 +17,20 @@ type screenDimensions struct {
 }
 
 type screenState struct {
-	mu         sync.Mutex
-	epoch      uint64
-	dimensions screenDimensions
-	action     chan struct{}
+	mu                sync.Mutex
+	epoch             uint64
+	dimensions        screenDimensions
+	action            chan struct{}
+	defaultButtonMode string
+}
+
+func (state *screenState) buttonMode(mode string) string {
+	if mode != "" {
+		return mode
+	}
+	state.mu.Lock()
+	defer state.mu.Unlock()
+	return state.defaultButtonMode
 }
 
 // Serialize this session's input through observation without blocking capture
@@ -132,6 +142,7 @@ func (owner *toolServer) mouseClick(ctx context.Context, request *mcp.CallToolRe
 		return nil, errors.New("x and y must be supplied together")
 	}
 	if input.X != nil {
+		input.ButtonMode = owner.state(request.Session).buttonMode(input.ButtonMode)
 		dimensions, err := owner.state(request.Session).snapshot()
 		if err != nil {
 			return nil, err
@@ -150,6 +161,7 @@ func (owner *toolServer) mouseClick(ctx context.Context, request *mcp.CallToolRe
 }
 
 func (owner *toolServer) mouseDrag(ctx context.Context, request *mcp.CallToolRequest, input dragInput) (*mcp.CallToolResult, error) {
+	input.ButtonMode = owner.state(request.Session).buttonMode(input.ButtonMode)
 	dimensions, err := owner.state(request.Session).snapshot()
 	if err != nil {
 		return nil, err

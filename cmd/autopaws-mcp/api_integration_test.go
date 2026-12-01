@@ -454,7 +454,7 @@ func TestRealMCPTypingCancellationClosesAPIConnection(t *testing.T) {
 			defer cancel()
 			typed := make(chan realMCPToolReply, 1)
 			go func() {
-				result, err := fixture.client.CallTool(ctx, &mcp.CallToolParams{Name: "type_text", Arguments: map[string]any{"text": "ab", "char_delay_ms": 0}})
+				result, err := fixture.client.CallTool(ctx, &mcp.CallToolParams{Name: "type_text", Arguments: map[string]any{"text": "ab"}})
 				typed <- realMCPToolReply{result, err}
 			}()
 			realMCPReceive(t, pressed)

@@ -253,8 +253,8 @@ func TestKeyboardSequenceDefaultsAndRunePosition(t *testing.T) {
 		if err := keyboard.SendKeySequence(context.Background(), []KeyStep{{Key: "a"}}, nil); err != nil {
 			t.Fatal(err)
 		}
-		if elapsed := time.Since(transport.start); elapsed != 110*time.Millisecond {
-			t.Fatalf("default sequence timing=%s; want 110ms including final step delay", elapsed)
+		if elapsed := time.Since(transport.start); elapsed != 100*time.Millisecond {
+			t.Fatalf("default sequence timing=%s; want 100ms including final step delay", elapsed)
 		}
 	})
 }
@@ -292,20 +292,20 @@ func TestKeyboardRawNewlinesIgnoreLayout(t *testing.T) {
 func TestKeyboardStrokeSequences(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		_, keyboard, transport := keyboardFixture(t, "se105")
-		if err := keyboard.TypeText(context.Background(), "^å", TypeOptions{}); err != nil {
+		if err := keyboard.TypeText(context.Background(), "^å", TypeOptions{CharDelay: duration(20 * time.Millisecond)}); err != nil {
 			t.Fatal(err)
 		}
 		_, _, _, events := transport.snapshot()
 		want := []frameEvent{
 			{ch9329.Keyboard(2, 0x30), 0},
-			{ch9329.Keyboard(0), 10 * time.Millisecond},
-			{ch9329.Keyboard(0, 0x2c), 10 * time.Millisecond},
+			{ch9329.Keyboard(0), 0},
+			{ch9329.Keyboard(0, 0x2c), 0},
+			{ch9329.Keyboard(0), 0},
+			{ch9329.Keyboard(0, 0x2f), 20 * time.Millisecond},
 			{ch9329.Keyboard(0), 20 * time.Millisecond},
-			{ch9329.Keyboard(0, 0x2f), 40 * time.Millisecond},
-			{ch9329.Keyboard(0), 50 * time.Millisecond},
 		}
-		if !reflect.DeepEqual(events, want) || time.Since(transport.start) != 70*time.Millisecond {
-			t.Fatalf("dead-key timing=%v elapsed=%s; want %v and 70ms", events, time.Since(transport.start), want)
+		if !reflect.DeepEqual(events, want) || time.Since(transport.start) != 40*time.Millisecond {
+			t.Fatalf("dead-key timing=%v elapsed=%s; want %v and 40ms", events, time.Since(transport.start), want)
 		}
 		if err := keyboard.SendKey(context.Background(), "^", []string{"ctrl"}); err != nil {
 			t.Fatal(err)

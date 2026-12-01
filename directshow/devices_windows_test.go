@@ -98,8 +98,8 @@ func TestInputArgumentsPreserveIdentifiers(t *testing.T) {
 	if got := inputArguments(device); got[1] != "audio="+want[1][len("video="):] {
 		t.Fatalf("audio input arguments = %q", got)
 	}
-	if _, err := OpenVideo(context.Background(), device.Path, v4l2.Options{}); !errors.Is(err, v4l2.ErrOptions) {
-		t.Fatalf("accepted zero video dimensions: %v", err)
+	if _, err := OpenVideo(context.Background(), device.Path, v4l2.Options{Width: 128}); !errors.Is(err, v4l2.ErrOptions) {
+		t.Fatalf("accepted incomplete video dimensions: %v", err)
 	}
 	for _, invalid := range []string{"dshow:has:separator", "dshow:has\x00nul", "dshow:"} {
 		if _, err := selectDevice([]Device{{Path: invalid, Name: "Unsafe"}}, invalid, false); !errors.Is(err, ErrDevice) {

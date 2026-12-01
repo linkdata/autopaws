@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"testing/synctest"
@@ -153,8 +154,8 @@ func TestManagerColdFreshSnapshotAndIdle(t *testing.T) {
 		if result.err != nil || result.snapshot.Width != 128 || result.snapshot.Height != 72 || result.snapshot.Generation != 1 {
 			t.Fatalf("cold letterboxed snapshot=%+v", result)
 		}
-		config, err := jpeg.DecodeConfig(bytes.NewReader(result.snapshot.JPEG))
-		if err != nil || config.Width != 128 || config.Height != 72 {
+		config, format, err := image.DecodeConfig(bytes.NewReader(result.snapshot.JPEG))
+		if err != nil || format != "jpeg" || config.Width != 128 || config.Height != 72 {
 			t.Fatalf("snapshot metadata differs from JPEG: %+v,%v", config, err)
 		}
 		time.Sleep(1999 * time.Millisecond)
@@ -166,6 +167,86 @@ func TestManagerColdFreshSnapshotAndIdle(t *testing.T) {
 		synctest.Wait()
 		if source.closes.Load() != 1 || manager.Info().Running {
 			t.Fatal("source remained running after idle timeout")
+		}
+	})
+}
+
+func TestManagerRawPixelsShareOneJPEG(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		source := newManagerSource()
+		opened := make(chan struct{}, 1)
+		options := managerOptions(source, opened)
+		options.Autocrop = false
+		manager := mustManager(t, options)
+		subscription, err := manager.Subscribe()
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer subscription.Close()
+		<-opened
+		done := snapshotAsync(manager, context.Background())
+		synctest.Wait()
+		img := image.NewNRGBA(image.Rect(0, 0, 128, 96))
+		for y := 0; y < 96; y++ {
+			for x := 0; x < 128; x++ {
+				img.SetNRGBA(x, y, color.NRGBA{uint8(x * 2), uint8(y * 2), uint8(x ^ y), 255})
+			}
+		}
+		frame := managerFrame(nil, 2, 1)
+		frame.Image = img
+		<-source.reading
+		source.reads <- managerRead{frame: frame}
+		result := <-done
+		if result.err != nil {
+			t.Fatalf("raw snapshot: %v", result.err)
+		}
+		event := <-subscription.Events()
+		if event.Err != nil || !bytes.Equal(event.Frame.JPEG(), result.snapshot.JPEG) {
+			t.Fatal("viewer and snapshot did not share the preserved image")
+		}
+		if event.Frame.image != img {
+			t.Fatal("raw pixels were decoded again instead of sharing the owned image")
+		}
+		got, format, err := image.Decode(bytes.NewReader(result.snapshot.JPEG))
+		if err != nil || format != "jpeg" {
+			t.Fatal("raw frame was not encoded as JPEG", err)
+		}
+		if got.Bounds() != img.Bounds() {
+			t.Fatal("raw frame dimensions changed")
+		}
+	})
+}
+
+func TestManagerReportsRawImageMismatch(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		source := newManagerSource()
+		opened := make(chan struct{}, 1)
+		manager := mustManager(t, managerOptions(source, opened))
+		done := snapshotAsync(manager, context.Background())
+		<-opened
+		frame := managerFrame(nil, 2, 1)
+		frame.Image = image.NewNRGBA(image.Rect(0, 0, 127, 96))
+		<-source.reading
+		source.reads <- managerRead{frame: frame}
+		result := <-done
+		if result.err == nil || !strings.Contains(result.err.Error(), "raw image size 127x96 differs from capture size 128x96") {
+			t.Fatalf("raw image error was obscured: %v", result.err)
+		}
+	})
+}
+
+func TestManagerReportsEncodedImageMismatch(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		source := newManagerSource()
+		opened := make(chan struct{}, 1)
+		manager := mustManager(t, managerOptions(source, opened))
+		done := snapshotAsync(manager, context.Background())
+		<-opened
+		<-source.reading
+		source.reads <- managerRead{frame: managerFrame(colorJPEG(t), 2, 1)}
+		result := <-done
+		if result.err == nil || !errors.Is(result.err, errInvalidCaptureImage) || !strings.Contains(result.err.Error(), "image size 160x120 differs from capture size 128x96") {
+			t.Fatalf("encoded image error was obscured: %v", result.err)
 		}
 	})
 }
@@ -394,10 +475,14 @@ func TestManagerNewInterestCancelsIdleStopAndLaterDemandRestarts(t *testing.T) {
 }
 
 func TestManagerOptionsAvailabilityAndDefaultSource(t *testing.T) {
-	for _, options := range []Options{{}, {Width: 1}, {Height: 1}, {Width: 1, Height: 1, IdleTimeout: -1}, {Device: "+1", Width: 1, Height: 1}, {Width: 1, Height: 1, ScreenWidth: -1}, {Width: 1, Height: 1, ScreenHeight: -1}} {
+	for _, options := range []Options{{Width: 1}, {Height: 1}, {Width: 1, Height: 1, IdleTimeout: -1}, {Device: "+1", Width: 1, Height: 1}, {Width: 1, Height: 1, ScreenWidth: -1}, {Width: 1, Height: 1, ScreenHeight: -1}} {
 		if _, err := New(options); !errors.Is(err, ErrOptions) {
 			t.Errorf("invalid options accepted: %+v,%v", options, err)
 		}
+	}
+	automatic := mustManager(t, Options{})
+	if info := automatic.Info(); info.Width != 0 || info.Height != 0 {
+		t.Fatalf("automatic capture dimensions changed: %+v", info)
 	}
 	manager := mustManager(t, Options{Width: 128, Height: 96})
 	if manager.options.IdleTimeout != 10*time.Second {
