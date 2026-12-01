@@ -93,11 +93,9 @@ const setupPointer = `- [ ] capture_screen({}). Obtain physical output pixels PW
 - [ ] capture_screen({}). Choose two image points X1,Y1 and X2,Y2 far apart in both X and Y; no desktop offsets.
 - [ ] @move1@ Verify actual cursor at X1,Y1; otherwise stop.
 - [ ] @move2@ Verify actual cursor at X2,Y2; otherwise stop. No clicks until both match.
-- [ ] Choose harmless click CX,CY and drag DX1,DY1 to DX2,DY2.
+- [ ] Choose harmless click CX,CY with a visible result.
 - [ ] macOS first: @preclick@
 - [ ] mouse_click({"x":CX,"y":CY}); capture_screen({}). Verify the click.
-- [ ] macOS first: @predrag@
-- [ ] mouse_drag({"start_x":DX1,"start_y":DY1,"end_x":DX2,"end_y":DY2}); capture_screen({}). Verify sustained hold/drag.
 - [ ] On failure, stop. Incorrect geometry: ask user to make capture primary/main at upper-left with the highest supported native capture resolution, or mirror.
 - [ ] Correct geometry but ignored absolute destinations: ask for KVM restart with -mouse-absolute-refresh.
 - [ ] All checks passed: begin the user's task.`
@@ -125,11 +123,10 @@ func renderSetup(checklist string, vision bool) string {
 		"@move1@":               {`mouse_move({"x":X1,"y":Y1})`, "The mouse cursor is visible on the captured screen."},
 		"@move2@":               {`mouse_move({"x":X2,"y":Y2})`, "The mouse cursor is visible on the captured screen."},
 		"@preclick@":            {`mouse_move({"x":CX,"y":CY})`, "The mouse cursor is visible on the captured screen."},
-		"@predrag@":             {`mouse_move({"x":DX1,"y":DY1})`, "The mouse cursor is visible on the captured screen."},
 	}
 	for marker, action := range observed {
 		call := action.call
-		pointer := marker == "@move1@" || marker == "@move2@" || marker == "@preclick@" || marker == "@predrag@"
+		pointer := marker == "@move1@" || marker == "@move2@" || marker == "@preclick@"
 		if vision && !pointer {
 			condition, _ := json.Marshal(action.condition)
 			call = strings.TrimSuffix(call, "})") + `,"wait_for":` + string(condition) + "})"

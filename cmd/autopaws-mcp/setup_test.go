@@ -265,9 +265,12 @@ func checkSetupFlow(t *testing.T, options mcpOptions) {
 	if strings.Count(pointer, "set_capture_resolution(") != 1 || !strings.Contains(pointer, "Mirrored/single-display mismatch:") || !strings.Contains(pointer, "once. Error: stop.") || strings.Contains(pointer, "get_device_info(") {
 		t.Error("capture correction must be one bounded mirrored/single-display step without another discovery loop")
 	}
-	move, click, drag := strings.Index(pointer, "mouse_move"), strings.Index(pointer, "mouse_click"), strings.Index(pointer, "mouse_drag")
-	if !strings.Contains(pointer, "get_mouse_mapping") || !strings.Contains(pointer, "set_mouse_mapping") || move < 0 || click <= move || drag <= move {
-		t.Error("pointer checklist must inspect/configure mapping, then verify movement before clicks or drags")
+	move, click := strings.Index(pointer, "mouse_move"), strings.Index(pointer, "mouse_click")
+	if !strings.Contains(pointer, "get_mouse_mapping") || !strings.Contains(pointer, "set_mouse_mapping") || move < 0 || click <= move {
+		t.Error("pointer checklist must inspect/configure mapping, then verify movement before a click")
+	}
+	if strings.Contains(pointer, "mouse_drag") || !strings.Contains(pointer, "click CX,CY with a visible result") {
+		t.Error("pointer setup must verify a visible click result without requiring a drag")
 	}
 	if !regexp.MustCompile(`(?i)(two|2).{0,40}(point|position)`).MatchString(pointer) || !strings.Contains(pointer, "far apart in both X and Y") {
 		t.Error("pointer verification must use two image positions covering both axes")
@@ -276,9 +279,8 @@ func checkSetupFlow(t *testing.T, options mcpOptions) {
 		t.Error("pointer test must use positioned clicks and report ignored-position compatibility")
 	}
 	preclick := strings.Index(pointer, `mouse_move({"x":CX,"y":CY`)
-	predrag := strings.Index(pointer, `mouse_move({"x":DX1,"y":DY1`)
-	if strings.Count(pointer, "macOS first:") != 2 || preclick < 0 || preclick >= click || predrag < 0 || predrag >= drag {
-		t.Error("macOS must preposition every positioned click and drag")
+	if strings.Count(pointer, "macOS first:") != 1 || preclick < 0 || preclick >= click {
+		t.Error("macOS must preposition the click")
 	}
 	if !strings.Contains(pointer, "On failure, stop") || !strings.Contains(pointer, "primary/main at upper-left with the highest supported native capture resolution, or mirror") || !strings.Contains(pointer, "Correct geometry but ignored absolute destinations") || !strings.Contains(pointer, "KVM restart with -mouse-absolute-refresh") {
 		t.Error("pointer failures must distinguish display geometry remedies from the absolute-input restart remedy")

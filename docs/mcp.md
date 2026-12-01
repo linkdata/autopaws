@@ -62,7 +62,7 @@ vision is enabled.
 | `setup_windows`, `setup_linux`, `setup_macos` | Set session button defaults and return terminal/keyboard checklists |
 | `setup_windows_displays`, `setup_macos_displays` | Platform display geometry checklists |
 | `setup_linux_wayland`, `setup_linux_gnome_wayland`, `setup_linux_x11` | Linux display routing and geometry checklists |
-| `setup_pointer` | Mapping, cursor-position, click and held-drag checklist |
+| `setup_pointer` | Mapping, cursor-position and click checklist |
 | `type_text`, `send_key`, `send_key_sequence` | Keyboard actions |
 | `list_keyboard_layouts`, `set_keyboard_layout` | Inspect or select target text maps |
 | `mouse_move`, `mouse_click`, `mouse_drag`, `mouse_scroll` | Pointer actions |
@@ -124,8 +124,8 @@ target output and capture resolution.
 The KVM selects the capture mode;
 output pixels and desktop mapping units are separate.
 It then preserves correct mapping, applies needed corrections, and
-requires two cursor-position checks separated on both axes before clicks and held-drag
-verification. Application work starts only after these checks pass.
+requires two cursor-position checks separated on both axes before verifying a
+click with a visible result. Application work starts only after these checks pass.
 On a geometry failure, stop and ask the user to make capture primary/main at
 the upper-left with the highest supported native capture resolution, or mirror.
 

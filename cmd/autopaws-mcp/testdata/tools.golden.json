@@ -476,7 +476,7 @@
       "idempotentHint": false,
       "readOnlyHint": true
     },
-    "description": "Final checklist: apply only necessary geometry changes and verify two cursor positions before click/drag tests and application work. Guidance only; no device calls or state changes.",
+    "description": "Final checklist: apply only necessary geometry changes and verify two cursor positions before a click test and application work. Guidance only; no device calls or state changes.",
     "inputSchema": {
       "additionalProperties": false,
       "type": "object"
