@@ -2,10 +2,39 @@ package main
 
 import (
 	"encoding/json"
+	"fmt"
 	"os/exec"
 	"strings"
 	"testing"
+
+	"github.com/linkdata/autopaws/hid"
 )
+
+func TestSetupKeyboardProbeDistinguishesBuiltinLayouts(t *testing.T) {
+	seen := make(map[string]string)
+	for _, name := range []string{"us104", "uk105", "de105", "fr105", "jp106", "se105"} {
+		layout, err := hid.LoadLayout(name, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		var fingerprint strings.Builder
+		for _, character := range setupKeyboardProbe {
+			strokes, ok := layout.Lookup(character)
+			if !ok || len(strokes) != 1 || strokes[0].Modifier&^byte(0x62) != 0 {
+				t.Fatalf("%s probe character %q requires more than plain/Shift/AltGr input: %v", name, character, strokes)
+			}
+			switch strokes[0].Keycode {
+			case 0x2e, 0x2f, 0x30, 0x35:
+				t.Fatalf("%s probe character %q uses a possible dead-key position: %v", name, character, strokes)
+			}
+			fmt.Fprintf(&fingerprint, "%02x/%02x ", strokes[0].Modifier, strokes[0].Keycode)
+		}
+		if previous := seen[fingerprint.String()]; previous != "" {
+			t.Errorf("keyboard probe cannot distinguish %s from %s", name, previous)
+		}
+		seen[fingerprint.String()] = name
+	}
+}
 
 func TestSetupQueryCallsAreRaw(t *testing.T) {
 	for name, options := range setupTestOptions() {
@@ -53,7 +82,7 @@ type setupTextInput struct {
 }
 
 func (input setupTextInput) isQuery() bool {
-	return !strings.HasPrefix(input.Text, "aAqQyYzZ09") && input.Text != "powershell" && input.Text != "Terminal"
+	return input.Text != setupKeyboardProbe && input.Text != "powershell" && input.Text != "Terminal"
 }
 
 func setupTextInputs(t *testing.T, guide string) (inputs []setupTextInput) {

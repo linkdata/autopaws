@@ -26,6 +26,8 @@ const setupChecklist = `- [ ] capture_screen({})
 const setupLauncherRecovery = `- [ ] Wrong launcher text: capture_screen({}) once. Still wrong: send_key({"key":"escape"}); stop and ask the user to open/focus an idle terminal on capture.
 `
 
+const setupKeyboardProbe = "aA qQ yY zZ & ? #"
+
 const setupKeyboardCheck = `- [ ] list_keyboard_layouts({}); prefer known host layout, otherwise the configured map as a guess. set_keyboard_layout({"layout":"NAME"}).
 - [ ] @probe@ Visually compare every character exactly.
 `
@@ -114,7 +116,7 @@ func renderSetup(checklist string, vision bool) string {
 		"@launch_terminal@":     {`send_key({"key":"enter"})`, "A focused terminal with an idle prompt is visible on this screen."},
 		"@linux_shortcut@":      {`send_key({"key":"t","modifiers":["ctrl","alt"]})`, "A focused terminal with an idle prompt is visible on this screen."},
 		"@gnome_search@":        {`send_key({"key":"0x00","modifiers":["super"]})`, "GNOME search is visible and focused."},
-		"@probe@":               {`type_text({"text":"aAqQyYzZ09 \"'","raw":true})`, "The keyboard test text is visible."},
+		"@probe@":               {`type_text({"text":"` + setupKeyboardProbe + `","raw":true})`, "The keyboard test text is visible."},
 		"@clear_powershell@":    {`send_key({"key":"home","modifiers":["ctrl"]})`, "The terminal input row is empty."},
 		"@clear_posix@":         {`send_key({"key":"0x18","modifiers":["ctrl"]})`, "The terminal input row is empty."},
 		"@query_enter@":         {`send_key({"key":"enter"})`, "Command output is visible below the command line."},

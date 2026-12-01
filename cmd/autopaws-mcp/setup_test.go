@@ -154,7 +154,7 @@ func checkSetupFlow(t *testing.T, options mcpOptions) {
 	}
 	for _, name := range []string{"setup_windows", "setup_linux", "setup_macos"} {
 		text := texts[name]
-		check := strings.Index(text, "aAqQyYzZ09")
+		check := strings.Index(text, setupKeyboardProbe)
 		if check < 0 {
 			t.Fatalf("%s is missing its keyboard verification step", name)
 		}
@@ -181,7 +181,7 @@ func checkSetupFlow(t *testing.T, options mcpOptions) {
 		}
 		probes := 0
 		for _, input := range inputs {
-			if strings.HasPrefix(input.Text, "aAqQyYzZ09") {
+			if input.Text == setupKeyboardProbe {
 				probes++
 			}
 		}

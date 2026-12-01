@@ -111,7 +111,7 @@ confirm it is on the captured display, visible, focused and at an empty prompt
 before typing any probe or command. If it opens elsewhere, stop and ask the user
 to move it.
 Start with the known host keyboard layout, or the configured map as a guess.
-Select it and type one `aAqQyYzZ09 "'` probe without Enter. Visually verify an
+Select it and type one `aA qQ yY zZ & ? #` probe without Enter. Visually verify an
 exact match, clear the line with the checklist's keys, and verify an empty prompt.
 Ask the user if the text or clearing is uncertain; otherwise continue.
 Wrong launcher text stops the flow for the user to open/focus a terminal.
