@@ -179,7 +179,7 @@ func TestSetupGNOMECompactDisplayQuery(t *testing.T) {
 			if err != nil {
 				t.Fatalf("display query: %v\n%s", err, out)
 			}
-			output, ok := strings.CutPrefix(string(out), clear)
+			output, ok := strings.CutPrefix(strings.ReplaceAll(string(out), "\r\n", "\n"), clear)
 			if !ok {
 				t.Fatalf("mapping output must begin with the terminal clear sequence: %q", out)
 			}
