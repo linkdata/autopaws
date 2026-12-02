@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net"
 	"strconv"
+	"time"
 
 	"github.com/linkdata/autopaws/apiclient"
 	"github.com/linkdata/autopaws/internal/config"
@@ -20,11 +21,12 @@ import (
 var version = "devel"
 
 type mcpOptions struct {
-	APIAddress    string
-	CaptureLogDir string
-	Version       string
-	Logger        *slog.Logger
-	Vision        *visionClient
+	APIAddress     string
+	CaptureLogDir  string
+	PostInputDelay time.Duration
+	Version        string
+	Logger         *slog.Logger
+	Vision         *visionClient
 }
 
 func run(ctx context.Context, args []string, transport mcp.Transport, stdout, stderr io.Writer) int {
@@ -41,7 +43,7 @@ func run(ctx context.Context, args []string, transport mcp.Transport, stdout, st
 		}
 		return 2
 	}
-	options := mcpOptions{Version: version, APIAddress: cfg.API, CaptureLogDir: cfg.CaptureLog}
+	options := mcpOptions{Version: version, APIAddress: cfg.API, CaptureLogDir: cfg.CaptureLog, PostInputDelay: time.Duration(cfg.PostInputDelayMS) * time.Millisecond}
 	if err := validateAPIAddress(options.APIAddress); err != nil {
 		fmt.Fprintln(stderr, err)
 		return 2

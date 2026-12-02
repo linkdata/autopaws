@@ -46,6 +46,7 @@ With no `-config`, MCP uses defaults and explicit flags only.
 | `-config PATH` | off | Read the shared KVM/MCP YAML file |
 | `-api host:port` | `127.0.0.1:9329` | KVM JSON Lines address, port 1–65535 |
 | `-capture-log DIR` | off | Save unchanged JPEG screenshots; no retention limit |
+| `-post-input-delay-ms N` | `200` | Pause once after each complete successful keyboard or mouse action, 0–60000 ms; `0` disables |
 | `-token-file PATH` | off | Read the API secret from a UTF-8 file |
 | `-vision-api URL` | off | OpenAI-compatible base URL or full `chat/completions` endpoint for `wait_for` |
 | `-vision-model NAME` | off | Model used to evaluate visual conditions; configure with `-vision-api` |
@@ -72,6 +73,11 @@ vision is enabled.
 
 Text typing uses the KVM's `typing-delay-ms` setting; see
 [configuration](configuration.md) for its CLI and YAML syntax.
+
+`post-input-delay-ms` allows rendering and capture to catch up before the next
+tool call. It applies after the whole text, key sequence or mouse action, before
+any optional observation. It is an MCP setting, not a tool argument, and does
+not affect the web viewer. It does not guarantee that a page has finished loading.
 
 ## Coordinates and keyboard layouts
 

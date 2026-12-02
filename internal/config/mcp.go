@@ -13,6 +13,7 @@ type MCP struct {
 	Token             string
 	TokenFile         string
 	CaptureLog        string
+	PostInputDelayMS  int
 	VisionAPI         string
 	VisionModel       string
 	VisionTokenFile   string
@@ -22,7 +23,7 @@ type MCP struct {
 
 // MCPDefaults returns the MCP settings with vision and capture logging disabled.
 func MCPDefaults() MCP {
-	return MCP{API: Defaults().API, VisionMaxWidth: 960}
+	return MCP{API: Defaults().API, PostInputDelayMS: 200, VisionMaxWidth: 960}
 }
 
 // ParseMCP resolves explicit MCP flags over the shared YAML file over defaults.
@@ -48,6 +49,9 @@ func ParseMCP(args []string) (cfg MCP, err error) {
 		ignored := Defaults()
 		if err = resolveSettings(parsed, path, settings, daemonFlags(&ignored, &unusedPath, io.Discard)); err != nil {
 			cfg = MCP{}
+		} else if cfg.PostInputDelayMS < 0 || cfg.PostInputDelayMS > 60000 {
+			err = fmt.Errorf("%w: post-input-delay-ms: must be in 0..60000", ErrInvalid)
+			cfg = MCP{}
 		}
 	}
 	return
@@ -68,6 +72,7 @@ func mcpFlags(cfg *MCP, path *string, output io.Writer) (settings *flag.FlagSet)
 	settings.StringVar(path, "config", "", "Read only this YAML configuration file (shared with autopaws-kvm)")
 	settings.StringVar(&cfg.API, "api", cfg.API, "KVM API host:port (numeric port 1..65535)")
 	settings.StringVar(&cfg.CaptureLog, "capture-log", cfg.CaptureLog, "Save unchanged screenshot images in DIR; empty disables logging")
+	settings.IntVar(&cfg.PostInputDelayMS, "post-input-delay-ms", cfg.PostInputDelayMS, "Pause after each complete input action, in milliseconds, 0..60000; 0 disables")
 	settings.StringVar(&cfg.TokenFile, "token-file", cfg.TokenFile, "Shared-secret UTF-8 file for the KVM API; alternative to YAML token")
 	settings.StringVar(&cfg.VisionAPI, "vision-api", cfg.VisionAPI, "OpenAI-compatible base URL or chat/completions endpoint for wait_for; empty disables vision")
 	settings.StringVar(&cfg.VisionModel, "vision-model", cfg.VisionModel, "Vision model name for wait_for")
