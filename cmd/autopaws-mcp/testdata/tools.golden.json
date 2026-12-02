@@ -183,12 +183,12 @@
     "name": "reset_mouse_mapping"
   },
   {
-    "description": "Press and release one named key or 0x-prefixed HID keycode, with optional ctrl, shift, alt or super modifiers.",
+    "description": "Press and release a named key, standalone modifier, or 0x-prefixed HID keycode.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
         "key": {
-          "description": "Named key such as enter, escape, f1, a, or a 0x-prefixed HID keycode.",
+          "description": "Named key, standalone modifier such as super, or 0x-prefixed HID keycode.",
           "type": "string"
         },
         "modifiers": {
@@ -234,7 +234,7 @@
                 ]
               },
               "key": {
-                "description": "Named key or 0x-prefixed HID keycode.",
+                "description": "Named key, standalone modifier such as super, or 0x-prefixed HID keycode.",
                 "type": "string"
               },
               "modifiers": {

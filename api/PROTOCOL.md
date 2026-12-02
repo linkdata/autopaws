@@ -106,6 +106,10 @@ backslashes literally and converts actual CRLF, CR or LF into Enter. Layouts and
 supported characters are described in [Creating keyboard layouts](../docs/CREATING_LAYOUTS.md).
 `chars_typed` counts input Unicode runes, including tag syntax. Empty text is valid.
 
+`send_key` and `send_key_sequence` accept modifier names as keys. For example,
+`{"key":"super"}` taps the Windows, Super or Command key. Names are
+case-insensitive and combine with any explicit `modifiers`.
+
 Key press and release reports are sent sequentially without an added hold.
 The daemon's `typing-delay-ms` setting controls the pause after each `type_text`
 character or tag, including the last. It accepts integer milliseconds from 0

@@ -34,12 +34,12 @@ type textInput struct {
 
 type keyInput struct {
 	waitInput
-	Key       string   `json:"key" jsonschema:"Named key such as enter, escape, f1, a, or a 0x-prefixed HID keycode."`
+	Key       string   `json:"key" jsonschema:"Named key, standalone modifier such as super, or 0x-prefixed HID keycode."`
 	Modifiers []string `json:"modifiers,omitempty" jsonschema:"Modifiers such as ctrl, shift, alt, or super."`
 }
 
 type keyStepInput struct {
-	Key       string   `json:"key" jsonschema:"Named key or 0x-prefixed HID keycode."`
+	Key       string   `json:"key" jsonschema:"Named key, standalone modifier such as super, or 0x-prefixed HID keycode."`
 	Modifiers []string `json:"modifiers,omitempty" jsonschema:"Modifiers such as ctrl, shift, alt, or super."`
 	DelayMS   *int64   `json:"delay_ms,omitempty" jsonschema:"Delay after this key in milliseconds, 0 through 60000."`
 }
@@ -113,7 +113,7 @@ func newServer(lifetime context.Context, options mcpOptions, caller apiCaller) *
 	addTool(server, owner, "setup_linux_x11", "Confirmed X11 with verified typing: collect xrandr geometry, then call setup_pointer. Checklist only; no device calls or state changes.", true, owner.setupGuide(setupLinuxX11, ""))
 	addTool(server, owner, "setup_pointer", "Final checklist: apply only necessary geometry changes and verify two cursor positions before a click test and application work. Guidance only; no device calls or state changes.", true, owner.setupGuide(setupPointer, ""))
 	addTool(server, owner, "type_text", "Type text on the target keyboard. The entire text is validated against the configured autopaws keyboard map before input. By default {enter} and {ctrl+c} are key tags; raw types braces literally.", false, owner.typeText)
-	addTool(server, owner, "send_key", "Press and release one named key or 0x-prefixed HID keycode, with optional ctrl, shift, alt or super modifiers.", false, owner.sendKey)
+	addTool(server, owner, "send_key", "Press and release a named key, standalone modifier, or 0x-prefixed HID keycode.", false, owner.sendKey)
 	addTool(server, owner, "send_key_sequence", "Send one atomic keyboard sequence of at most 4096 steps. The complete sequence is validated first. Step delays default to 100 ms and may be 0 through 60000 ms.", false, owner.sendKeySequence)
 	addTool(server, owner, "mouse_move", "Move the target pointer. Absolute x/y are integer pixels in this session's latest successful capture_screen image; capture first. Relative deltas are unchanged and each must be -127 through 127."+displayGuidance, false, owner.mouseMove)
 	addTool(server, owner, "mouse_click", "Click left, right or middle (default left). Optional x and y are pixels in this session's latest successful capture_screen; supply both. A click at the current pointer needs no screenshot. button_mode overrides the OS setup or daemon default."+displayGuidance, false, owner.mouseClick)

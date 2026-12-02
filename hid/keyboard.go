@@ -127,7 +127,7 @@ func (keyboard *Keyboard) TypeText(ctx context.Context, text string, options Typ
 	return keyboard.play(ctx, plan)
 }
 
-// SendKey sends one named/hex key or layout character with optional modifiers.
+// SendKey sends one named/hex key, standalone modifier, or layout character.
 //
 // Explicit modifiers apply to every stroke of a multi-stroke layout character.
 func (keyboard *Keyboard) SendKey(ctx context.Context, key string, modifiers []string) error {
@@ -176,6 +176,9 @@ func (layout *Layout) resolveKey(key string, names []string) ([]Stroke, error) {
 	}
 	if code, ok := SpecialKey(key); ok {
 		return []Stroke{{Modifier: bits, Keycode: code}}, nil
+	}
+	if bit, ok := Modifier(key); ok {
+		return []Stroke{{Modifier: bits | bit}}, nil
 	}
 	if utf8.RuneCountInString(key) != 1 {
 		return nil, fmt.Errorf("%w: %q", ErrKeycode, key)
