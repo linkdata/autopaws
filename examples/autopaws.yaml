@@ -46,6 +46,8 @@ debug-keys: false
 
 # MCP-only settings. Empty capture-log disables screenshot logging.
 capture-log: ""
+# Pause once after each complete keyboard or mouse action; 0 disables.
+post-input-delay-ms: 200
 # Configure both vision-api and vision-model to enable wait_for.
 vision-api: ""
 vision-model: ""

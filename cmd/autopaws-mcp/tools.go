@@ -175,8 +175,18 @@ func addTool[In any](server *mcp.Server, owner *toolServer, name, description st
 		}
 		started := time.Now()
 		result, err := handle(ctx, request, input)
+		actionDuration := time.Since(started)
+		if err == nil && inputTool && owner.options.PostInputDelay > 0 {
+			timer := time.NewTimer(owner.options.PostInputDelay)
+			select {
+			case <-ctx.Done():
+				timer.Stop()
+				return nil, nil, ctx.Err()
+			case <-timer.C:
+			}
+		}
 		if err == nil && wait.WaitFor != nil {
-			return owner.observe(ctx, request, wait, result, time.Since(started))
+			return owner.observe(ctx, request, wait, result, actionDuration)
 		}
 		return result, nil, err
 	})
