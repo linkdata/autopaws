@@ -174,8 +174,12 @@ func TestClientServerM1RoundTrips(t *testing.T) {
 		}},
 		{"empty_text", "type_text", `{"text":"","raw":null}`, `{"chars_typed":0}`, nil},
 		{"key", "send_key", `{"key":"a","modifiers":["ctrl"]}`, `{"sent":true}`, [][]byte{ch9329.Keyboard(1, 4), release}},
+		{"standalone_super", "send_key", `{"key":"super"}`, `{"sent":true}`, [][]byte{ch9329.Keyboard(0x08), release}},
 		{"sequence", "send_key_sequence", `{"steps":[{"key":"a","modifiers":["shift"],"delay_ms":0},{"key":"enter"}],"default_delay_ms":0}`, `{"steps_sent":2}`, [][]byte{
 			ch9329.Keyboard(2, 4), release, ch9329.Keyboard(0, 0x28), release,
+		}},
+		{"modifier_sequence", "send_key_sequence", `{"steps":[{"key":"META","modifiers":["ctrl"]},{"key":"rwin"},{"key":"a"}],"default_delay_ms":0}`, `{"steps_sent":3}`, [][]byte{
+			ch9329.Keyboard(0x09), release, ch9329.Keyboard(0x80), release, ch9329.Keyboard(0, 4), release,
 		}},
 		{"empty_sequence", "send_key_sequence", `{"steps":[]}`, `{"steps_sent":0}`, nil},
 		{"absolute_move", "mouse_move", `{"x":1919,"y":1079,"relative":null}`, `{"position":{"x":1919,"y":1079,"relative":false}}`, [][]byte{ch9329.MouseAbsolute(0, 4095, 4095, 0)}},

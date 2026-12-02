@@ -115,7 +115,7 @@ func renderSetup(checklist string, vision bool) string {
 		"@terminal_name@":       {`type_text({"text":"Terminal","raw":true})`, "Typed text is visible in the launcher input."},
 		"@launch_terminal@":     {`send_key({"key":"enter"})`, "A focused terminal with an idle prompt is visible on this screen."},
 		"@linux_shortcut@":      {`send_key({"key":"t","modifiers":["ctrl","alt"]})`, "A focused terminal with an idle prompt is visible on this screen."},
-		"@gnome_search@":        {`send_key({"key":"0x00","modifiers":["super"]})`, "GNOME search is visible and focused."},
+		"@gnome_search@":        {`send_key({"key":"super"})`, "GNOME search is visible and focused."},
 		"@probe@":               {`type_text({"text":"` + setupKeyboardProbe + `","raw":true})`, "The keyboard test text is visible."},
 		"@clear_powershell@":    {`send_key({"key":"home","modifiers":["ctrl"]})`, "The terminal input row is empty."},
 		"@clear_posix@":         {`send_key({"key":"0x18","modifiers":["ctrl"]})`, "The terminal input row is empty."},
