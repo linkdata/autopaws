@@ -10,9 +10,18 @@ import (
 )
 
 func TestSetupGNOMECompactDisplayQuery(t *testing.T) {
-	python, err := exec.LookPath("python3")
-	if err != nil {
-		t.Skip("python3 is not installed")
+	// The Windows Python install manager can install a runtime on first launch.
+	t.Setenv("PYTHON_MANAGER_AUTOMATIC_INSTALL", "false")
+	var python string
+	for _, name := range []string{"python3", "python"} {
+		probe := exec.CommandContext(t.Context(), name, "-I", "-c", "import sys; print(sys.version_info[0])")
+		if output, err := probe.Output(); err == nil && strings.TrimSpace(string(output)) == "3" {
+			python = probe.Path
+			break
+		}
+	}
+	if python == "" {
+		t.Skip("requires a working Python 3 interpreter (python3 or python on PATH)")
 	}
 	var command string
 	for _, input := range setupTextInputs(t, renderSetup(setupLinuxGNOMEWayland, false)) {
@@ -167,7 +176,7 @@ func TestSetupGNOMECompactDisplayQuery(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			cmd := exec.CommandContext(t.Context(), python, "-c", script)
+			cmd := exec.CommandContext(t.Context(), python, "-I", "-c", script)
 			cmd.Stdin = strings.NewReader(string(input))
 			out, err := cmd.CombinedOutput()
 			if test.reject {
