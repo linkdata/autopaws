@@ -81,6 +81,14 @@ func NewMouse(controller *Controller, options MouseOptions) (*Mouse, error) {
 	return &Mouse{controller: controller, width: options.Width, height: options.Height, relative: relative, absoluteRefresh: options.AbsoluteRefresh, mapping: mapping}, nil
 }
 
+// ButtonMode reports the configured default for mouse button actions.
+func (mouse *Mouse) ButtonMode() string {
+	if mouse.relative {
+		return "relative"
+	}
+	return "absolute"
+}
+
 func buttonMode(mode string) (bool, error) {
 	switch mode {
 	case "", "relative":
@@ -90,6 +98,13 @@ func buttonMode(mode string) (bool, error) {
 	default:
 		return false, fmt.Errorf("%w: %q", ErrButtonMode, mode)
 	}
+}
+
+func (mouse *Mouse) relativeButtonMode(override string) (bool, error) {
+	if override == "" {
+		return mouse.relative, nil
+	}
+	return buttonMode(override)
 }
 
 func pixelPosition(point Point, width, height int) (Point, error) {
@@ -119,7 +134,7 @@ type buttonPlan struct {
 }
 
 func (mouse *Mouse) planButton(button string, options ButtonOptions) (buttonPlan, error) {
-	plan := buttonPlan{relative: mouse.relative}
+	var plan buttonPlan
 	switch button {
 	case "", "left":
 		plan.bit = 1
@@ -130,12 +145,10 @@ func (mouse *Mouse) planButton(button string, options ButtonOptions) (buttonPlan
 	default:
 		return plan, fmt.Errorf("%w: %q", ErrButton, button)
 	}
-	if options.Mode != "" {
-		var err error
-		plan.relative, err = buttonMode(options.Mode)
-		if err != nil {
-			return plan, err
-		}
+	var err error
+	plan.relative, err = mouse.relativeButtonMode(options.Mode)
+	if err != nil {
+		return plan, err
 	}
 	if options.Position != nil {
 		plan.position = *options.Position

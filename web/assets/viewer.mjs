@@ -29,6 +29,7 @@ const versions = byID("versions");
 const mcpClientList = byID("mcp-client-list");
 const mcpClientsEmpty = byID("mcp-clients-empty");
 const resolution = byID("resolution");
+const macOSMouse = byID("macos-mouse");
 const shortcutButtons = [byID("ctrl-alt-del"), byID("alt-tab")];
 let socket = null;
 let reconnectTimer = null;
@@ -44,6 +45,8 @@ let hideTimer = null;
 let dragging = null;
 let pointerConfig = null;
 let displayedRevision = null;
+let defaultButtonMode = null;
+let buttonModeOverride = null;
 const capabilityMessages = new Map();
 const audio = createAudioPlayback({
   AudioContext: window.AudioContext ?? window.webkitAudioContext,
@@ -90,6 +93,10 @@ function send(event) {
     event = {...event, revision: displayedRevision,
       frame_sequence: frames.visible.sequence.toString(), frame_generation: frames.visible.generation.toString()};
   }
+  if (defaultButtonMode !== null && buttonModeOverride !== null &&
+    (event.type === "mousedown" || event.type === "mouseup")) {
+    event = {...event, button_mode: buttonModeOverride};
+  }
   socket.send(JSON.stringify(event));
   return true;
 }
@@ -117,9 +124,17 @@ function configureMapping(config) {
   pointerConfig = config;
 }
 
+function absoluteButtons() {
+  return defaultButtonMode !== null && (buttonModeOverride ?? defaultButtonMode) === "absolute";
+}
+
 function updateControls() {
   byID("view-only").setAttribute("aria-pressed", String(input.viewOnly));
   byID("view-only").title = input.viewOnly ? "Enable keyboard and mouse input" : "Stop sending keyboard and mouse input";
+  if (macOSMouse) {
+    macOSMouse.hidden = defaultButtonMode === null;
+    macOSMouse.setAttribute("aria-pressed", String(absoluteButtons()));
+  }
   byID("cursor").setAttribute("aria-pressed", String(localCursor));
   byID("scaling").setAttribute("aria-pressed", String(nativeSize));
   byID("scaling").textContent = nativeSize ? "1:1" : "Fit";
@@ -282,6 +297,7 @@ function connect() {
   reconnectTimer = null;
   input.setConnected(false);
   pointerConfig = null;
+  defaultButtonMode = null;
   mapping.reset();
   void audio.reset();
   pendingVideo = null;
@@ -310,6 +326,8 @@ function connect() {
         const config = JSON.parse(event.data);
         if (config.type !== "config") throw new Error("Unexpected configuration");
         updateVersions(config.kvm_version, config.mcp_clients);
+        const mode = config.mouse_button_mode;
+        defaultButtonMode = mode === "absolute" || mode === "relative" ? mode : null;
         void audio.configure(config.audio);
         if (config.mapping !== undefined) configureMapping(config.mapping);
         updateControls();
@@ -328,6 +346,7 @@ function connect() {
   connection.addEventListener("close", () => {
     if (socket !== connection) return;
     input.setConnected(false);
+    defaultButtonMode = null;
     void audio.reset();
     pendingVideo = null;
     frames.reset();
@@ -373,10 +392,15 @@ canvas.addEventListener("pointerdown", event => {
 // Mouse events include every button transition. Pointer down/up only describe
 // zero-to-nonzero/nonzero-to-zero and would lose multi-button chords.
 window.addEventListener("mousedown", event => {
-  if (!input.enabled || (event.target !== canvas && input.held.buttons === 0)) return;
+  if (!input.enabled) return;
+  const {buttons} = input.held;
+  if (event.target !== canvas && buttons === 0) return;
   event.preventDefault();
   const position = pointerPosition(event);
-  if (position && pointerReady()) input.button("mousedown", position.x, position.y, event.buttons & 7);
+  if (!position || !pointerReady()) return;
+  // macOS may need the cursor positioned before the absolute button press.
+  if (buttons === 0 && absoluteButtons()) input.move(position.x, position.y, 0);
+  input.button("mousedown", position.x, position.y, event.buttons & 7);
 });
 window.addEventListener("mousemove", event => {
   if (!input.enabled || (event.target !== canvas && input.held.buttons === 0)) return;
@@ -410,6 +434,11 @@ byID("view-only").addEventListener("click", async () => {
   input.setViewOnly(!input.viewOnly); // The helper releases before closing its gate.
   updateControls();
   await keyboardLock();
+  focusScreen();
+});
+macOSMouse?.addEventListener("click", () => {
+  buttonModeOverride = absoluteButtons() ? "relative" : "absolute";
+  updateControls();
   focusScreen();
 });
 byID("audio").addEventListener("click", () => {

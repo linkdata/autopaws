@@ -134,6 +134,16 @@ func (browser *Browser) Move(ctx context.Context, x, y int) error {
 //
 // Explicit button events are authoritative; movement alone does not change it.
 func (browser *Browser) Buttons(ctx context.Context, x, y, buttons int) error {
+	return browser.ButtonsWithMode(ctx, x, y, buttons, "")
+}
+
+// ButtonsWithMode applies the complete button mask with an optional report mode
+// for new presses. Existing holds keep their original report mode.
+func (browser *Browser) ButtonsWithMode(ctx context.Context, x, y, buttons int, mode string) error {
+	relative, err := browser.mouse.relativeButtonMode(mode)
+	if err != nil {
+		return err
+	}
 	point, err := normalizedPoint(x, y)
 	if err != nil {
 		return browser.mappingFailure(ctx, err)
@@ -146,7 +156,7 @@ func (browser *Browser) Buttons(ctx context.Context, x, y, buttons int) error {
 		return browser.mappingFailure(ctx, err)
 	}
 	return browser.runMapped(ctx, revision, func(current *action) error {
-		if err := browser.mouse.setButtons(current, byte(buttons), buttonPlan{relative: browser.mouse.relative, positioned: true, position: points[0]}); err != nil {
+		if err := browser.mouse.setButtons(current, byte(buttons), buttonPlan{relative: relative, positioned: true, position: points[0]}); err != nil {
 			return err
 		}
 		browser.buttons = byte(buttons)

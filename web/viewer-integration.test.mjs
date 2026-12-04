@@ -238,10 +238,10 @@ async function viewer(t, {nativeAudio = false, secureContext = nativeAudio,
   document.documentElement = new Element(document, "html");
   document.activeElement = document.body;
   document.createElement = () => new Element(document);
-  const versionIDs = ["versions", "mcp-client-list", "mcp-clients-empty"];
+  const recentIDs = ["versions", "mcp-client-list", "mcp-clients-empty", "macos-mouse"];
   const ids = ["toolbar", "viewport", "screen", "message", "status", "resolution", "ctrl-alt-del", "alt-tab",
     "view-only", "cursor", "scaling", "fullscreen", "toolbar-handle", "capability-list", "capabilities", "fps", "audio",
-    ...(legacyMarkup ? [] : versionIDs),
+    ...(legacyMarkup ? [] : recentIDs),
     ...["mode", "reset", "status", "instructions", "apply",
       "offset-x", "offset-y", "width", "height", "span-x", "span-y", "span-width", "span-height"].map(id => `mapping-${id}`)];
   const elements = Object.fromEntries(ids.map(id => [id, new Element(document, id)]));
@@ -254,7 +254,7 @@ async function viewer(t, {nativeAudio = false, secureContext = nativeAudio,
     elements.viewport.clientHeight = viewportRect.height;
   }
   document.getElementById = id => {
-    if (legacyMarkup && versionIDs.includes(id)) return null;
+    if (legacyMarkup && recentIDs.includes(id)) return null;
     assert.ok(elements[id], `unexpected element ${id}`);
     return elements[id];
   };
@@ -454,7 +454,7 @@ test("viewer keeps KVM in the toolbar and lists each live MCP client", async t =
 test("version configuration still works when an older page lacks version markup", async t => {
   const h = await viewer(t, {legacyMarkup: true});
   await h.socket.message(JSON.stringify({
-    type: "config", audio: {status: "unavailable", generation: "0"},
+    type: "config", mouse_button_mode: "absolute", audio: {status: "unavailable", generation: "0"},
     kvm_version: "v0.9.2", mcp_clients: [{version: "v0.9.1", address: "127.0.0.1:51800"}],
   }));
   assert.deepEqual(h.socket.closes, []);
@@ -538,6 +538,45 @@ test("a new page displays video in view-only mode until input is enabled", async
   h.key("keydown", "KeyA");
   h.key("keyup", "KeyA");
   assert.deepEqual(h.sent, [{type: "keydown", code: "KeyA"}, {type: "keyup", code: "KeyA"}]);
+});
+
+test("macOS mouse can override the daemon button mode in either direction", async t => {
+  const h = await viewer(t);
+  const toggle = h.elements["macos-mouse"];
+  const config = JSON.stringify({type: "config", mouse_button_mode: "absolute",
+    audio: {status: "unavailable", generation: "0"}});
+  assert.equal(toggle.hidden, true);
+  await h.socket.message(config);
+  assert.equal(toggle.hidden, false);
+  assert.equal(toggle.getAttribute("aria-pressed"), "true");
+  await h.click("macos-mouse");
+  assert.equal(toggle.getAttribute("aria-pressed"), "false");
+  assert.deepEqual(h.sent, [], "changing the viewer preference sends no input");
+  await h.click("view-only");
+  await h.show();
+  h.mouse("mousedown", {buttons: 1});
+  h.mouse("mouseup");
+  assert.deepEqual(h.sent, [
+    {type: "mousedown", x: 0, y: 0, buttons: 1, button_mode: "relative"},
+    {type: "mouseup", x: 0, y: 0, buttons: 0, button_mode: "relative"},
+  ]);
+
+  h.socket.close(1006, "network lost");
+  await settle();
+  h.clock.advance(500);
+  await h.socket.open();
+  await h.socket.message(config);
+  assert.equal(toggle.getAttribute("aria-pressed"), "false", "reconnect keeps the page's override");
+  await h.click("macos-mouse");
+  assert.equal(toggle.getAttribute("aria-pressed"), "true");
+  await h.show();
+  h.mouse("mousedown", {buttons: 1});
+  h.mouse("mouseup");
+  assert.deepEqual(h.sent, [
+    {type: "mousemove", x: 0, y: 0, buttons: 0},
+    {type: "mousedown", x: 0, y: 0, buttons: 1, button_mode: "absolute"},
+    {type: "mouseup", x: 0, y: 0, buttons: 0, button_mode: "absolute"},
+  ]);
 });
 
 test("capture resolution follows decoded source pixels across crop, scaling, format changes and reconnects", async t => {

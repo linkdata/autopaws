@@ -121,7 +121,7 @@ func (input *browserInput) apply(ctx context.Context, event inputEvent) error {
 		if event.Type == "mousemove" {
 			return input.browser.Move(hid.WithMappingRevision(ctx, revision), *event.X, *event.Y)
 		}
-		return input.browser.Buttons(hid.WithMappingRevision(ctx, revision), *event.X, *event.Y, *event.Buttons)
+		return input.browser.ButtonsWithMode(hid.WithMappingRevision(ctx, revision), *event.X, *event.Y, *event.Buttons, event.ButtonMode)
 	case "keydown", "keyup":
 		if event.Code == nil {
 			return ErrInput
