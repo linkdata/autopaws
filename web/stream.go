@@ -19,12 +19,16 @@ import (
 func (server *Server) configMessage(audio audioConfig, mapping mappingConfig, mcpClients []apiwire.MCPClient) []byte {
 	// HID validates mapping numbers before publishing a snapshot.
 	data, _ := json.Marshal(struct {
-		Type       string              `json:"type"`
-		Audio      audioConfig         `json:"audio"`
-		Mapping    mappingConfig       `json:"mapping"`
-		KVMVersion string              `json:"kvm_version,omitempty"`
-		MCPClients []apiwire.MCPClient `json:"mcp_clients,omitempty"`
-	}{Type: "config", Audio: audio, Mapping: mapping, KVMVersion: server.options.KVMVersion, MCPClients: mcpClients})
+		Type            string              `json:"type"`
+		Audio           audioConfig         `json:"audio"`
+		Mapping         mappingConfig       `json:"mapping"`
+		MouseButtonMode string              `json:"mouse_button_mode"`
+		KVMVersion      string              `json:"kvm_version,omitempty"`
+		MCPClients      []apiwire.MCPClient `json:"mcp_clients,omitempty"`
+	}{
+		Type: "config", Audio: audio, Mapping: mapping, MouseButtonMode: server.mouse.ButtonMode(),
+		KVMVersion: server.options.KVMVersion, MCPClients: mcpClients,
+	})
 	return data
 }
 

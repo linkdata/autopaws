@@ -195,6 +195,55 @@ func TestWebSocketExplicitReleaseAndInvalidInputCleanup(t *testing.T) {
 	}
 }
 
+func TestWebSocketMouseButtonModeOverride(t *testing.T) {
+	fixture := newFixture(t, Options{})
+	changed := make(chan []byte, 10)
+	fixture.transport.hook = func(_ context.Context, frame []byte) error {
+		changed <- bytes.Clone(frame)
+		return nil
+	}
+	conn := newFakeSocket()
+	defer conn.CloseNow()
+	done := make(chan struct{})
+	go func() { fixture.server.serveConnection(conn); close(done) }()
+	receive(t, conn.output)
+	for _, input := range []struct {
+		message string
+		frames  [][]byte
+	}{
+		{`{"type":"mousedown","x":100,"y":200,"buttons":1,"button_mode":"absolute"}`, [][]byte{
+			ch9329.MouseAbsolute(1, 100, 200, 0),
+		}},
+		{`{"type":"mousemove","x":120,"y":250,"buttons":1}`, [][]byte{
+			ch9329.MouseAbsolute(1, 120, 250, 0),
+		}},
+		{`{"type":"mouseup","x":120,"y":250,"buttons":0,"button_mode":"relative"}`, [][]byte{
+			ch9329.MouseAbsolute(0, 120, 250, 0), ch9329.MouseRelative(0, 0, 0, 0),
+		}},
+		{`{"type":"mousedown","x":200,"y":300,"buttons":1}`, [][]byte{
+			ch9329.MouseAbsolute(0, 200, 300, 0), ch9329.MouseRelative(1, 0, 0, 0),
+		}},
+		{`{"type":"mousedown","x":200,"y":300,"buttons":3,"button_mode":"invalid"}`, [][]byte{
+			ch9329.MouseRelative(0, 0, 0, 0),
+		}},
+	} {
+		select {
+		case conn.input <- socketMessage{kind: websocket.MessageText, data: []byte(input.message)}:
+		case <-conn.closed:
+			t.Fatalf("connection closed before %s", input.message)
+		}
+		for _, want := range input.frames {
+			if got := receive(t, changed); !bytes.Equal(got, want) {
+				t.Fatalf("input %s emitted %x; want %x", input.message, got, want)
+			}
+		}
+	}
+	receive(t, done)
+	if len(changed) != 0 {
+		t.Fatal("unexpected mouse reports after cleanup")
+	}
+}
+
 func TestWebSocketShortcutAndAPIActionCannotInterleave(t *testing.T) {
 	fixture := newFixture(t, Options{})
 	layout, err := hid.LoadLayout("us104", "")
@@ -333,12 +382,14 @@ func TestConnectionConfigIsValidJSON(t *testing.T) {
 	go func() { fixture.server.serveConnection(conn); close(done) }()
 	message := receive(t, conn.output)
 	var config struct {
-		Type  string `json:"type"`
-		Audio struct {
+		Type            string `json:"type"`
+		MouseButtonMode string `json:"mouse_button_mode"`
+		Audio           struct {
 			Status, Generation string
 		} `json:"audio"`
 	}
-	if err := json.Unmarshal(message.data, &config); err != nil || config.Type != "config" || config.Audio.Generation != "0" || config.Audio.Status != "unavailable" {
+	if err := json.Unmarshal(message.data, &config); err != nil || config.Type != "config" ||
+		config.Audio.Generation != "0" || config.Audio.Status != "unavailable" || config.MouseButtonMode != "relative" {
 		t.Fatalf("config=%+v,%v", config, err)
 	}
 	fixture.server.Close()

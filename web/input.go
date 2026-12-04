@@ -23,6 +23,7 @@ type inputEvent struct {
 	X               *int            `json:"x,omitempty"`
 	Y               *int            `json:"y,omitempty"`
 	Buttons         *int            `json:"buttons,omitempty"`
+	ButtonMode      string          `json:"button_mode,omitempty"`
 	DeltaY          *float64        `json:"deltaY,omitempty"`
 	Keys            *[]string       `json:"keys,omitempty"`
 	Revision        string          `json:"revision,omitempty"`

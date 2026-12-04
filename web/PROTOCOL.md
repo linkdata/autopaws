@@ -38,8 +38,9 @@ does not add TLS or a supported reverse-proxy deployment.
 ## Configuration and media
 
 The first server application message is JSON text with `type: "config"`, `audio`
-and `mapping` objects. The optional `kvm_version` string identifies the running
-daemon. The optional `mcp_clients` array contains the binary `version`, the
+and `mapping` objects, and `mouse_button_mode` set to the daemon's configured
+default of `relative` or `absolute`. The optional `kvm_version` string identifies
+the running daemon. The optional `mcp_clients` array contains the binary `version`, the
 daemon-observed TCP peer `address`, and the executable `path` when available.
 The optional `client_name` and `client_version` identify the host software
 as reported by the MCP client. An absent array means no MCP clients are
@@ -204,8 +205,11 @@ pixel endpoints exactly to 0 and 4095; a one-pixel axis maps to 0. Buttons use 1
 2=right, 4=middle, and any mask 0…7. In relative button mode, a button event sends
 an absolute position plus the relative button mask. Each held button stays on
 the report that pressed it: absolute motion carries only absolute-owned bits,
-and relative reports carry only relative-owned bits. `mousemove.buttons` does
-not change held state. Origin positioning may first send a nearby `(0,1)` report
+and relative reports carry only relative-owned bits. For new presses,
+`mousedown` and `mouseup` accept an optional `button_mode` of `absolute` or
+`relative`. Omitted, null, or empty values use the daemon default. Unknown
+modes are invalid input. Movement preserves held buttons.
+Origin positioning may first send a nearby `(0,1)` report
 without new button presses, then the requested `(0,0)` report, for targets that
 ignore all-zero absolute motion. Disconnect cleanup sends releases only.
 

@@ -37,8 +37,11 @@ For display geometry, see [target setup](target-setup.md#display-mapping).
 The viewer opens in View only mode. Turn it off and click the video to focus
 physical keyboard and mouse input, independent of the text layout.
 The toolbar offers Ctrl+Alt+Delete, Alt+Tab, view-only mode, cursor,
-sizing and fullscreen controls. Focus loss, view-only mode and stream changes
-release held input. Connections reconnect automatically without replaying input.
+sizing and fullscreen controls. Turn on **macOS mouse** for a macOS target to
+send absolute button reports. Turn it off to send relative button reports.
+The viewer starts with the daemon's configured button mode and keeps your
+choice across reconnects in the same page. Focus loss, view-only mode and stream
+changes release held input. Connections reconnect automatically without replaying input.
 Keyboard Lock depends on browser support; toolbar shortcuts remain available.
 The installable viewer caches no assets or media.
 Fit caps the image at one capture pixel per display pixel and downsizes as needed.
