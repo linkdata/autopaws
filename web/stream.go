@@ -11,17 +11,20 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/linkdata/autopaws/alsa"
+	"github.com/linkdata/autopaws/apiwire"
 	"github.com/linkdata/autopaws/capture"
 	"github.com/linkdata/autopaws/hid"
 )
 
-func audioConfigMessage(config audioConfig, mapping mappingConfig) []byte {
+func (server *Server) configMessage(audio audioConfig, mapping mappingConfig, mcpClients []apiwire.MCPClient) []byte {
 	// HID validates mapping numbers before publishing a snapshot.
 	data, _ := json.Marshal(struct {
-		Type    string        `json:"type"`
-		Audio   audioConfig   `json:"audio"`
-		Mapping mappingConfig `json:"mapping"`
-	}{Type: "config", Audio: config, Mapping: mapping})
+		Type       string              `json:"type"`
+		Audio      audioConfig         `json:"audio"`
+		Mapping    mappingConfig       `json:"mapping"`
+		KVMVersion string              `json:"kvm_version,omitempty"`
+		MCPClients []apiwire.MCPClient `json:"mcp_clients,omitempty"`
+	}{Type: "config", Audio: audio, Mapping: mapping, KVMVersion: server.options.KVMVersion, MCPClients: mcpClients})
 	return data
 }
 
@@ -55,6 +58,12 @@ func (server *Server) write(ctx context.Context, conn socket, videoSubscription 
 	var mappingReady bool
 	var lastDetail string
 	var lastMapping string
+	var mcpClients []apiwire.MCPClient
+	var mcpChanged <-chan struct{}
+	watchMCPClients := server.options.WatchMCPClients
+	if watchMCPClients != nil {
+		mcpClients, mcpChanged = watchMCPClients()
+	}
 	var nextVideo time.Time
 	var pendingVideo *capture.Frame
 	timer := time.NewTimer(0)
@@ -63,6 +72,13 @@ func (server *Server) write(ctx context.Context, conn socket, videoSubscription 
 	for {
 		if err := ctx.Err(); err != nil {
 			return err
+		}
+		var mcpUpdate bool
+		select {
+		case <-mcpChanged:
+			mcpClients, mcpChanged = watchMCPClients()
+			mcpUpdate = true
+		default:
 		}
 		video, videoChanged := server.capture.Watch()
 		state, mappingChanged := server.mouse.WatchMapping()
@@ -101,8 +117,8 @@ func (server *Server) write(ctx context.Context, conn socket, videoSubscription 
 				audioSubscription = attached.source.Subscribe()
 			}
 		}
-		if !configured || view.config != lastConfig || mappingChange || mappingState != lastMapping || detail != lastDetail {
-			if err := server.writeMessage(ctx, conn, websocket.MessageText, server.options.WriteTimeout, audioConfigMessage(view.config, pointer)); err != nil {
+		if !configured || view.config != lastConfig || mappingChange || mappingState != lastMapping || detail != lastDetail || mcpUpdate {
+			if err := server.writeMessage(ctx, conn, websocket.MessageText, server.options.WriteTimeout, server.configMessage(view.config, pointer, mcpClients)); err != nil {
 				return err
 			}
 			lastConfig, configured = view.config, true
@@ -208,6 +224,7 @@ func (server *Server) write(ctx context.Context, conn socket, videoSubscription 
 		case <-videoChanged:
 		case <-mappingChanged:
 		case <-statusChanged:
+		case <-mcpChanged:
 		case <-audioChanged:
 		case <-audioReady:
 		case <-due:

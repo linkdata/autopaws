@@ -9,10 +9,10 @@ Install the [release binaries](../README.md#install), or follow the
 CH340/CH341 driver if the adapter does not appear as a COM port. Use drivers and
 FFmpeg for the host architecture.
 
-[Connect the hardware](../README.md#hardware), then start the daemon with the viewer:
+[Connect the hardware](../README.md#hardware), then start the daemon.
 
 ```powershell
-autopaws-kvm -web
+autopaws-kvm
 ```
 
 Open [the viewer](http://127.0.0.1:9330) and turn off **View only** to control the
@@ -56,7 +56,7 @@ example, to override video selection and enable capture audio:
 ```powershell
 $video = 'dshow:PASTE_VIDEO_ALTERNATIVE_NAME'
 $audio = 'dshow:PASTE_AUDIO_ALTERNATIVE_NAME'
-autopaws-kvm -web -capture-device $video -audio-device $audio
+autopaws-kvm -capture-device $video -audio-device $audio
 ```
 
 Video selection prefers non-webcam names, then the first video input. At the

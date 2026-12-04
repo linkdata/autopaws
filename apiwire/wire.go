@@ -56,6 +56,18 @@ type Response struct {
 	Detail string          `json:"detail,omitempty"`
 }
 
+// MaxMCPClientLabelLength bounds each optional MCP host label in UTF-8 bytes.
+const MaxMCPClientLabelLength = 256
+
+// MCPClient describes one active MCP registration. Address is the daemon's TCP peer address.
+type MCPClient struct {
+	Version       string `json:"version"`
+	Path          string `json:"path,omitempty"`
+	Address       string `json:"address"`
+	ClientName    string `json:"client_name,omitempty"`
+	ClientVersion string `json:"client_version,omitempty"`
+}
+
 // ErrLineTooLarge means a newline-terminated line cannot fit in its limit.
 var ErrLineTooLarge = errors.New("API line too large")
 

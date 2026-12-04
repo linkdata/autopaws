@@ -71,6 +71,14 @@ extra input observed during execution cancels the action. An already completed
 action may have produced its result before later input is observed. No second
 request executes.
 
+`register_mcp` accepts a `version` string of 1 through 128 bytes and an optional
+`path` string of at most 128 KiB for the client executable. Optional
+`client_name` and `client_version` strings identify the MCP host application.
+Blank values and values over 256 bytes are omitted. The method holds the request
+open as a presence connection. The viewer lists the supplied identity and source
+IP and port observed by the daemon until the connection closes. Use a separate
+connection for each regular API call.
+
 Every complete text, key, sequence, click or drag action uses one shared HID gate
 across API and browser callers, including holds, delays and cleanup. Use one
 operator at a time; separate connections do not merge independent held state.

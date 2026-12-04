@@ -27,6 +27,7 @@ func writeConfig(t *testing.T, contents string) string {
 func TestDefaults(t *testing.T) {
 	want := Config{
 		API:          "127.0.0.1:9329",
+		Web:          "127.0.0.1:9330",
 		SerialBaud:   9600,
 		TargetLayout: "us104", MouseButtonMode: "relative",
 		WebFPS: 20, LogLevel: "info",
@@ -53,9 +54,12 @@ func TestListenerAndButtonDefaultsCanBeOverridden(t *testing.T) {
 		{"file", "api: ''\nweb: 127.0.0.1:9330\nmouse-button-mode: absolute\n", nil, "", "127.0.0.1:9330", "absolute"},
 		{"flags", "api: 127.0.0.1:1234\nmouse-button-mode: relative\n", []string{"-api", "", "-web", "127.0.0.1:9330", "-mouse-button-mode", "absolute"}, "", "127.0.0.1:9330", "absolute"},
 		{"disable default API", "{}", []string{"-api=", "-web", ":0"}, "", ":0", "relative"},
-		{"restore file-disabled API", "api: ''\nmouse-button-mode: absolute\n", []string{"-api", "127.0.0.1:9329", "-mouse-button-mode", "relative"}, "127.0.0.1:9329", "", "relative"},
-		{"bare web overrides file", "web: ':1234'\n", []string{"-web"}, "127.0.0.1:9329", "127.0.0.1:9330", "relative"},
+		{"default web only", "{}", []string{"-api="}, "", "127.0.0.1:9330", "relative"},
+		{"restore file-disabled API", "api: ''\nmouse-button-mode: absolute\n", []string{"-api", "127.0.0.1:9329", "-mouse-button-mode", "relative"}, "127.0.0.1:9329", "127.0.0.1:9330", "relative"},
+		{"bare web preserves file address", "web: ':1234'\n", []string{"-web"}, "127.0.0.1:9329", ":1234", "relative"},
+		{"bare web preserves file opt-out", "web: ''\n", []string{"-web"}, "127.0.0.1:9329", "", "relative"},
 		{"empty web disables file", "web: ':1234'\n", []string{"-web="}, "127.0.0.1:9329", "", "relative"},
+		{"noweb disables file", "web: ':1234'\n", []string{"-noweb"}, "127.0.0.1:9329", "", "relative"},
 	} {
 		t.Run(vector.name, func(t *testing.T) {
 			path := writeConfig(t, vector.yaml)
@@ -66,7 +70,7 @@ func TestListenerAndButtonDefaultsCanBeOverridden(t *testing.T) {
 			}
 		})
 	}
-	for _, args := range [][]string{{"-api="}, {"-api=", "-web="}, {"-config", writeConfig(t, "api: ''\n")}} {
+	for _, args := range [][]string{{"-api=", "-noweb"}, {"-api=", "-web="}, {"-config", writeConfig(t, "api: ''\nweb: ''\n")}} {
 		if _, _, err := Parse(args); !errors.Is(err, ErrInvalid) || !strings.Contains(err.Error(), "at least one") {
 			t.Fatalf("both listeners disabled by %v: %v", args, err)
 		}
@@ -89,9 +93,13 @@ func TestOptionalWebAddress(t *testing.T) {
 		{[]string{"-web", ""}, ""},
 		{[]string{"-web="}, ""},
 		{[]string{"-web", "-web", ":1234"}, ":1234"},
-		{[]string{"-web=:1234", "-web"}, "127.0.0.1:9330"},
-		{[]string{"-token-file", "-web"}, ""},
-		{[]string{"-serial-device", "--web"}, ""},
+		{[]string{"-web=:1234", "-web"}, ":1234"},
+		{[]string{"-web=", "-web"}, ""},
+		{[]string{"-noweb"}, ""},
+		{[]string{"--noweb=false"}, "127.0.0.1:9330"},
+		{[]string{"-token-file", "-web"}, "127.0.0.1:9330"},
+		{[]string{"-serial-device", "--web", "-noweb"}, ""},
+		{[]string{"-token-file", "-noweb", "-web"}, "127.0.0.1:9330"},
 		{[]string{"-token-file=-web", "-web"}, "127.0.0.1:9330"},
 	} {
 		t.Run(fmt.Sprint(vector.args), func(t *testing.T) {
@@ -108,6 +116,21 @@ func TestOptionalWebAddress(t *testing.T) {
 	for _, args := range [][]string{{"--", "-web"}, {"word", "-web"}, {"-web", "--version"}} {
 		if _, _, err := Parse(args); !errors.Is(err, ErrUsage) {
 			t.Errorf("Parse(%q) = %v; want ErrUsage", args, err)
+		}
+	}
+}
+
+func TestConflictingWebFlags(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "missing")
+	for _, args := range [][]string{
+		{"-web", "-noweb"},
+		{"--noweb", "--web"},
+		{"-web=", "-noweb"},
+		{"-noweb=false", "-web", ":1234"},
+		{"-config", missing, "-noweb", "-web=:1234"},
+	} {
+		if _, _, err := Parse(args); !errors.Is(err, ErrUsage) || !strings.Contains(err.Error(), "-web and -noweb") {
+			t.Errorf("Parse(%q) = %v; want a web flag conflict", args, err)
 		}
 	}
 }
@@ -195,7 +218,8 @@ func TestStrictYAML(t *testing.T) {
 		"empty": "", "syntax": "api: [", "invalid UTF-8": "\xff", "root scalar": "word",
 		"root null": "null", "root sequence": "[]", "numeric key": "1: value",
 		"complex key": "[api]: value", "unknown key": "api-host: localhost",
-		"nested config": "config: another.yaml", "version action": "version: true", "list action": "list-devices: true", "null string": "api: null",
+		"CLI-only noweb": "noweb: true",
+		"nested config":  "config: another.yaml", "version action": "version: true", "list action": "list-devices: true", "null string": "api: null",
 		"null bool": "autocrop: null", "null int": "web-fps: null",
 		"string number": "api: 9329", "string bool": "api: true",
 		"quoted bool": "autocrop: 'false'", "legacy bool": "autocrop: yes",
@@ -376,7 +400,7 @@ func TestNoEnvironmentOrAutomaticFiles(t *testing.T) {
 func TestUsageAndLoggers(t *testing.T) {
 	var usage bytes.Buffer
 	WriteUsage(&usage)
-	for _, setting := range []string{"config", "api", "web", "serial-device", "serial-baud", "screen-width", "screen-height", "target-layout", "typing-delay-ms", "layouts-dir", "mouse-button-mode", "mouse-absolute-refresh", "capture-device", "capture-width", "capture-height", "autocrop", "web-fps", "audio-device", "log-level", "debug-keys"} {
+	for _, setting := range []string{"config", "api", "web", "noweb", "serial-device", "serial-baud", "screen-width", "screen-height", "target-layout", "typing-delay-ms", "layouts-dir", "mouse-button-mode", "mouse-absolute-refresh", "capture-device", "capture-width", "capture-height", "autocrop", "web-fps", "audio-device", "log-level", "debug-keys"} {
 		if !strings.Contains(usage.String(), "-"+setting) {
 			t.Errorf("usage omitted %s: %s", setting, usage.String())
 		}

@@ -5,14 +5,18 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/linkdata/autopaws/apiwire"
+	"github.com/modelcontextprotocol/go-sdk/jsonrpc"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -20,6 +24,35 @@ type failedMCPTransport struct{ failure error }
 
 func (transport failedMCPTransport) Connect(context.Context) (mcp.Connection, error) {
 	return nil, transport.failure
+}
+
+type preInitPingTransport struct{ mcp.Transport }
+
+func (transport preInitPingTransport) Connect(ctx context.Context) (mcp.Connection, error) {
+	conn, err := transport.Transport.Connect(ctx)
+	if err != nil {
+		return nil, err
+	}
+	id, _ := jsonrpc.MakeID("pre-init")
+	if err := callMCPFixture(ctx, conn, &jsonrpc.Request{ID: id, Method: "ping"}); err != nil {
+		_ = conn.Close()
+		return nil, err
+	}
+	return conn, nil
+}
+
+func callMCPFixture(ctx context.Context, conn mcp.Connection, request *jsonrpc.Request) error {
+	if err := conn.Write(ctx, request); err != nil {
+		return err
+	}
+	message, err := conn.Read(ctx)
+	if err != nil {
+		return err
+	}
+	if response, ok := message.(*jsonrpc.Response); !ok || response.ID != request.ID || response.Error != nil {
+		return errors.New("fixture MCP request did not receive a successful response")
+	}
+	return nil
 }
 
 func TestCommandHelpAndArguments(t *testing.T) {
@@ -130,9 +163,26 @@ func TestCommandSDKRunAndShutdown(t *testing.T) {
 			serverTransport, clientTransport := mcp.NewInMemoryTransports()
 			var stdout, stderr bytes.Buffer
 			done := make(chan int, 1)
-			fake := sdkNewAPI(t, func(_ net.Conn, request apiwire.Request) sdkReply {
+			registered := make(chan json.RawMessage, 2)
+			registrationClosed := make(chan error, 1)
+			var registrations atomic.Int32
+			fake := sdkNewAPI(t, func(conn net.Conn, request apiwire.Request) sdkReply {
 				if request.Token != "a+;å% secret" {
 					t.Error("configured API token was not sent")
+				}
+				if request.Method == "register_mcp" {
+					registered <- request.Params
+					if signal {
+						return sdkReply{code: apiwire.ErrUnknownMethod}
+					}
+					if registrations.Add(1) == 1 {
+						_ = conn.Close() // Simulate the daemon dropping its first registration.
+						return sdkReply{}
+					}
+					var data [1]byte
+					_, err := conn.Read(data[:])
+					registrationClosed <- err
+					return sdkReply{}
 				}
 				return sdkReply{result: map[string]bool{"fixture": true}}
 			})
@@ -154,12 +204,50 @@ func TestCommandSDKRunAndShutdown(t *testing.T) {
 			}()
 			callCtx, stop := context.WithTimeout(context.Background(), 5*time.Second)
 			defer stop()
-			client := mcp.NewClient(&mcp.Implementation{Name: "command-test", Version: "test"}, nil)
-			session, err := client.Connect(callCtx, clientTransport, nil)
+			hostApp := &mcp.Implementation{Name: "fixture-editor", Version: "3.14.2"}
+			client := mcp.NewClient(hostApp, nil)
+			protocol := "2026-07-28"
+			var transport mcp.Transport = clientTransport
+			if signal {
+				protocol = "2025-11-25"
+				transport = preInitPingTransport{clientTransport}
+			}
+			session, err := client.Connect(callCtx, transport, &mcp.ClientSessionOptions{ProtocolVersion: protocol})
 			if err != nil {
 				t.Fatal(err)
 			}
 			defer session.Close()
+			if negotiated := session.InitializeResult().ProtocolVersion; negotiated != protocol {
+				t.Fatalf("negotiated protocol %q, want %q", negotiated, protocol)
+			}
+			wantRegistrations := 2
+			if signal {
+				wantRegistrations = 1
+			}
+			wantPath, err := os.Executable()
+			if err != nil {
+				wantPath = ""
+			}
+			for range wantRegistrations {
+				select {
+				case raw := <-registered:
+					var report struct {
+						Version       string `json:"version"`
+						Path          string `json:"path"`
+						ClientName    string `json:"client_name"`
+						ClientVersion string `json:"client_version"`
+					}
+					if err := json.Unmarshal(raw, &report); err != nil || report.Version == "" ||
+						report.Version != session.InitializeResult().ServerInfo.Version || report.Path != wantPath {
+						t.Fatalf("registration did not identify this MCP executable: %s (%v)", raw, err)
+					}
+					if report.ClientName != hostApp.Name || report.ClientVersion != hostApp.Version {
+						t.Fatalf("registration did not report the MCP client info: %s", raw)
+					}
+				case <-callCtx.Done():
+					t.Fatal("MCP version registration did not reach the daemon")
+				}
+			}
 			tools, err := session.ListTools(callCtx, nil)
 			if err != nil || len(tools.Tools) != 27 {
 				t.Fatalf("command did not start the MCP tools: %v, %v", tools, err)
@@ -189,6 +277,134 @@ func TestCommandSDKRunAndShutdown(t *testing.T) {
 			case <-callCtx.Done():
 				t.Fatal("MCP command failed to stop")
 			}
+			if !signal {
+				select {
+				case err := <-registrationClosed:
+					if !errors.Is(err, io.EOF) {
+						t.Fatalf("expected registration socket to close at MCP disconnect, got %v", err)
+					}
+				case <-callCtx.Done():
+					t.Fatal("MCP disconnect left its registration socket open")
+				}
+			}
 		})
+	}
+}
+
+func TestMCPRegistrationRetryDelays(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		attempts := []struct {
+			after time.Duration
+			err   error
+		}{
+			{0, io.EOF},
+			{time.Second, apiwire.ErrUnknownMethod},
+			{31 * time.Second, apiwire.ErrUnauthorized},
+			{61 * time.Second, apiwire.ErrInvalidParams},
+		}
+		start, index := time.Now(), 0
+		registerMCP(t.Context(), unitCaller(func(context.Context, string, any, any) error {
+			if index == len(attempts) {
+				t.Fatal("registration retried invalid parameters")
+			}
+			attempt := attempts[index]
+			index++
+			if elapsed := time.Since(start); elapsed != attempt.after {
+				t.Fatalf("attempt %d after %v, want %v", index, elapsed, attempt.after)
+			}
+			return attempt.err
+		}), "test", "", "")
+		if index != len(attempts) {
+			t.Fatalf("registration stopped after %d attempts, want %d", index, len(attempts))
+		}
+	})
+}
+
+func TestCommandMCPRegistrationFillsMissingHostInfo(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	registered := make(chan json.RawMessage, 3)
+	closed := make(chan error, 3)
+	fake := sdkNewAPI(t, func(conn net.Conn, request apiwire.Request) sdkReply {
+		if request.Method != "register_mcp" {
+			t.Errorf("unexpected API method %q", request.Method)
+			return sdkReply{code: apiwire.ErrUnknownMethod}
+		}
+		registered <- request.Params
+		var data [1]byte
+		_, err := conn.Read(data[:])
+		closed <- err
+		return sdkReply{}
+	})
+	serverTransport, clientTransport := mcp.NewInMemoryTransports()
+	done := make(chan int, 1)
+	go func() {
+		done <- run(ctx, []string{"-api", fake.listener.Addr().String()}, serverTransport, io.Discard, io.Discard)
+	}()
+	conn, err := clientTransport.Connect(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+
+	for index, step := range []struct {
+		method                string
+		info                  *mcp.Implementation
+		wantName, wantVersion string
+		conflict              bool
+	}{
+		{method: "server/discover"},
+		{method: "tools/list", info: &mcp.Implementation{Name: "first-editor"}, wantName: "first-editor"},
+		{method: "tools/list", info: &mcp.Implementation{Name: "other-editor", Version: "3.14.2"}, conflict: true},
+		{method: "tools/list", info: &mcp.Implementation{Name: "first-editor", Version: "4.2.0"}, wantName: "first-editor", wantVersion: "4.2.0"},
+	} {
+		meta := map[string]any{
+			mcp.MetaKeyProtocolVersion:    "2026-07-28",
+			mcp.MetaKeyClientCapabilities: map[string]any{},
+		}
+		if step.info != nil {
+			meta[mcp.MetaKeyClientInfo] = step.info
+		}
+		params, err := json.Marshal(map[string]any{"_meta": meta})
+		if err != nil {
+			t.Fatal(err)
+		}
+		id, _ := jsonrpc.MakeID(float64(index + 1))
+		if err := callMCPFixture(ctx, conn, &jsonrpc.Request{ID: id, Method: step.method, Params: params}); err != nil {
+			t.Fatalf("%s: %v", step.method, err)
+		}
+		if step.conflict {
+			continue
+		}
+		if index > 0 {
+			select {
+			case err := <-closed:
+				if !errors.Is(err, io.EOF) {
+					t.Fatalf("previous registration socket returned %v, want EOF", err)
+				}
+			case <-ctx.Done():
+				t.Fatal("late host details left the previous registration open")
+			}
+		}
+		select {
+		case raw := <-registered:
+			var report apiwire.MCPClient
+			if err := json.Unmarshal(raw, &report); err != nil || report.ClientName != step.wantName || report.ClientVersion != step.wantVersion {
+				t.Fatalf("registration = %s (%v), want host %q version %q", raw, err, step.wantName, step.wantVersion)
+			}
+		case <-ctx.Done():
+			t.Fatalf("missing registration for host %q version %q", step.wantName, step.wantVersion)
+		}
+	}
+	if err := conn.Close(); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case code := <-done:
+		if code != 0 {
+			t.Fatalf("MCP command exit %d", code)
+		}
+	case <-ctx.Done():
+		t.Fatal("MCP command failed to stop after replacing registration")
 	}
 }

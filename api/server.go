@@ -73,6 +73,9 @@ type Server struct {
 	pending   []net.Conn
 	workers   sync.WaitGroup
 	serveDone chan struct{}
+
+	mcpClients        []apiwire.MCPClient
+	mcpClientsChanged chan struct{}
 }
 
 // New constructs a server without opening devices or listeners.
@@ -86,6 +89,7 @@ func New(keyboard *hid.Keyboard, mouse *hid.Mouse, options Options) *Server {
 		keyboard: keyboard, mouse: mouse, options: options,
 		layoutName: options.KeyboardLayout,
 		conns:      make(map[net.Conn]struct{}), serveDone: make(chan struct{}),
+		mcpClientsChanged: make(chan struct{}),
 	}
 	server.handlers = server.methods()
 	return server
@@ -255,12 +259,13 @@ func (server *Server) handleConn(ctx context.Context, conn net.Conn) {
 		monitorReason <- err == nil
 		cancel()
 	}()
-	method, found := server.handlers[request.Method]
 	var result any
-	if !found {
-		err = fmt.Errorf("%w: %s", apiwire.ErrUnknownMethod, request.Method)
-	} else {
+	if request.Method == "register_mcp" {
+		err = server.registerMCP(requestCtx, request.Params, conn.RemoteAddr().String())
+	} else if method, found := server.handlers[request.Method]; found {
 		result, err = method(requestCtx, request.Params)
+	} else {
+		err = fmt.Errorf("%w: %s", apiwire.ErrUnknownMethod, request.Method)
 	}
 	if err == nil {
 		err = requestCtx.Err()

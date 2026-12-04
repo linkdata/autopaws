@@ -52,10 +52,11 @@ type Config struct {
 	DebugKeys            bool
 }
 
-// Defaults returns settings with a loopback API and automatic screen dimensions.
+// Defaults returns settings with loopback listeners and automatic screen dimensions.
 func Defaults() Config {
 	return Config{
 		API:          "127.0.0.1:9329",
+		Web:          "127.0.0.1:9330",
 		SerialBaud:   9600,
 		TargetLayout: "us104", MouseButtonMode: "relative",
 		WebFPS: 20, LogLevel: "info",

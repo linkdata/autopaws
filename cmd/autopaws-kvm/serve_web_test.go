@@ -6,10 +6,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -18,10 +20,12 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/linkdata/autopaws/apiclient"
+	"github.com/linkdata/autopaws/apiwire"
 	"github.com/linkdata/autopaws/capture"
 	"github.com/linkdata/autopaws/ch9329"
 	"github.com/linkdata/autopaws/devices"
 	"github.com/linkdata/autopaws/hid"
+	"github.com/linkdata/autopaws/internal/buildversion"
 	"github.com/linkdata/autopaws/internal/config"
 	"github.com/linkdata/autopaws/serial"
 	"github.com/linkdata/autopaws/v4l2"
@@ -31,7 +35,8 @@ import (
 type viewerRuntime struct {
 	cancel  context.CancelFunc
 	done    chan struct{}
-	err     error // Read after done.
+	err     error        // Read after done.
+	logs    bytes.Buffer // Read after done.
 	api     net.Listener
 	web     net.Listener
 	manager *capture.Manager
@@ -49,7 +54,7 @@ func startViewerRuntime(t *testing.T, cfg config.Config, port hid.Transport, sou
 	bound := make(chan endpoint, 2)
 	go func() {
 		listens := 0
-		run.err = serveWith(ctx, cfg, io.Discard, runtimeFactories{
+		run.err = serveWith(ctx, cfg, &run.logs, runtimeFactories{
 			newTransport: func(serial.Options) (hid.Transport, error) { return port, nil },
 			newCapture: func(options capture.Options) (*capture.Manager, error) {
 				options.Device = "/dev/fake"
@@ -133,6 +138,71 @@ func runtimeViewerInput(t *testing.T, conn *websocket.Conn, data string) {
 	}
 }
 
+func TestViewerURL(t *testing.T) {
+	for _, tt := range []struct {
+		address net.TCPAddr
+		want    string
+	}{
+		{net.TCPAddr{IP: net.IPv4zero, Port: 9330}, "http://127.0.0.1:9330/"},
+		{net.TCPAddr{IP: net.IPv6zero, Port: 9330}, "http://[::1]:9330/"},
+		{net.TCPAddr{IP: net.ParseIP("fe80::1"), Port: 9330, Zone: "en0"}, "http://[fe80::1%25en0]:9330/"},
+	} {
+		if got := viewerURL(&tt.address); got != tt.want {
+			t.Errorf("viewerURL(%v) = %q, want %q", &tt.address, got, tt.want)
+		}
+	}
+}
+
+func TestRuntimeViewerTracksMCPConnections(t *testing.T) {
+	cfg := runtimeConfig()
+	cfg.Web = "127.0.0.1:0"
+	run := startViewerRuntime(t, cfg, &runtimeTransport{}, newRuntimeVideoSource(), nil)
+	viewer := dialRuntimeViewer(t, run.web)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	const binaryPath = "/fixture bin/autopaws-mcp"
+	const clientName, clientVersion = "fixture-agent", "1.2.3"
+	readClients := func(want int) []apiwire.MCPClient {
+		t.Helper()
+		for {
+			kind, data, err := viewer.Read(ctx)
+			if err != nil {
+				t.Fatalf("waiting for %d MCP clients: %v", want, err)
+			}
+			var config struct {
+				KVMVersion string              `json:"kvm_version"`
+				MCPClients []apiwire.MCPClient `json:"mcp_clients"`
+			}
+			if kind != websocket.MessageText || json.Unmarshal(data, &config) != nil || config.KVMVersion != buildversion.Current(version) {
+				t.Fatalf("unexpected viewer config: %s", data)
+			}
+			if len(config.MCPClients) == want {
+				return config.MCPClients
+			}
+		}
+	}
+	registration, disconnect := context.WithCancel(ctx)
+	defer disconnect()
+	done := make(chan error, 1)
+	go func() {
+		client := apiclient.New(run.api.Addr().String())
+		done <- client.Call(registration, "register_mcp", map[string]string{
+			"version": "v0.9.1", "path": binaryPath, "client_name": clientName, "client_version": clientVersion,
+		}, nil)
+	}()
+	client := readClients(1)[0]
+	address, err := netip.ParseAddrPort(client.Address)
+	if client.Version != "v0.9.1" || client.Path != binaryPath || client.ClientName != clientName || client.ClientVersion != clientVersion ||
+		err != nil || !address.Addr().IsLoopback() || address.Port() == 0 {
+		t.Fatalf("viewer MCP client = %+v, address error = %v", client, err)
+	}
+	disconnect()
+	if err := receiveRuntime(t, done); !errors.Is(err, context.Canceled) {
+		t.Fatalf("MCP registration returned %v", err)
+	}
+	readClients(0)
+}
+
 func TestRuntimeOptionalListenersShareCaptureAndInput(t *testing.T) {
 	for _, mode := range []string{"API", "web", "both"} {
 		t.Run(mode, func(t *testing.T) {
@@ -205,6 +275,12 @@ func TestRuntimeOptionalListenersShareCaptureAndInput(t *testing.T) {
 			}
 			if err := stopViewerRuntime(t, run); err != nil {
 				t.Fatal(err)
+			}
+			if run.web != nil {
+				address := run.web.Addr().String()
+				if !strings.Contains(run.logs.String(), `msg="Web listening" address=`+address+" url=http://"+address+"/") {
+					t.Fatalf("startup log omitted the bound viewer URL: %s", run.logs.String())
+				}
 			}
 			if run.web == nil && source.closes.Load() != 0 || run.web != nil && source.closes.Load() != 1 {
 				t.Fatal("runtime lost lazy/shared capture ownership")
@@ -398,7 +474,7 @@ func TestRuntimeWebStartupErrorsAndCanceledProductionCommands(t *testing.T) {
 		}
 	}
 	cfg := runtimeConfig()
-	cfg.API = ""
+	cfg.API, cfg.Web = "", ""
 	if err := serveWith(t.Context(), cfg, io.Discard, runtimeFactories{}); !errors.Is(err, config.ErrInvalid) || !strings.Contains(err.Error(), "listener") {
 		t.Fatalf("no-listener runtime did not reject before I/O:%v", err)
 	}

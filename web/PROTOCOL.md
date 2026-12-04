@@ -38,7 +38,13 @@ does not add TLS or a supported reverse-proxy deployment.
 ## Configuration and media
 
 The first server application message is JSON text with `type: "config"`, `audio`
-and `mapping` objects. The audio portion has this shape:
+and `mapping` objects. The optional `kvm_version` string identifies the running
+daemon. The optional `mcp_clients` array contains the binary `version`, the
+daemon-observed TCP peer `address`, and the executable `path` when available.
+The optional `client_name` and `client_version` identify the host software
+as reported by the MCP client. An absent array means no MCP clients are
+registered. Registrations and disconnects send updated configuration.
+The audio portion has this shape:
 
 ```json
 {"type":"config","audio":{"status":"unavailable","generation":"0"}}

@@ -4,6 +4,7 @@
 # Loopback API and web viewer, with relative mouse button reports.
 # Both binaries accept this file with -config ./autopaws.yaml.
 # To serve only the web viewer, set api: ""; MCP requires an enabled API.
+# To serve only the API, set web: "".
 api: 127.0.0.1:9329
 web: 127.0.0.1:9330
 # Optional shared secret for API, web and MCP, read once by each process.

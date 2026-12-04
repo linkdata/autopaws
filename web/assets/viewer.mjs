@@ -25,6 +25,9 @@ const canvas = byID("screen");
 const context = canvas.getContext("2d", {alpha: false});
 const message = byID("message");
 const status = byID("status");
+const versions = byID("versions");
+const mcpClientList = byID("mcp-client-list");
+const mcpClientsEmpty = byID("mcp-clients-empty");
 const resolution = byID("resolution");
 const shortcutButtons = [byID("ctrl-alt-del"), byID("alt-tab")];
 let socket = null;
@@ -174,6 +177,41 @@ function connectionStatus(text, className) {
   status.className = `status ${className}`;
 }
 
+function updateVersions(kvm, clients) {
+  // A daemon restart between requests can leave old HTML paired with this module.
+  if (versions) {
+    versions.hidden = typeof kvm !== "string" || kvm === "";
+    versions.textContent = versions.hidden ? "" : kvm;
+  }
+  if (!mcpClientList || !mcpClientsEmpty) return;
+  const active = Array.isArray(clients) ? clients.filter(client =>
+    typeof client?.version === "string" && client.version !== "" &&
+    typeof client.address === "string" && client.address !== "") : [];
+  mcpClientList.replaceChildren(...active.map(client => {
+    const item = document.createElement("li");
+    const identity = document.createElement("span");
+    identity.textContent = `${client.version} · ${client.address}`;
+    const parts = [identity];
+    const hostApp = typeof client.client_name === "string" ? client.client_name : "";
+    const hostVersion = typeof client.client_version === "string" ? client.client_version : "";
+    if (hostApp || hostVersion) {
+      const host = document.createElement("div");
+      host.textContent = hostApp ? `Host app ${hostApp}` : "Host app version";
+      if (hostVersion) host.textContent += ` ${hostVersion}`;
+      parts.push(host);
+    }
+    if (typeof client.path === "string" && client.path !== "") {
+      const path = document.createElement("code");
+      path.textContent = client.path;
+      parts.push(path);
+    }
+    item.replaceChildren(...parts);
+    return item;
+  }));
+  mcpClientList.hidden = active.length === 0;
+  mcpClientsEmpty.hidden = active.length !== 0;
+}
+
 async function decodeImage(payload, mimeType) {
   const blob = new Blob([payload], {type: mimeType});
   if (typeof createImageBitmap === "function") return createImageBitmap(blob);
@@ -250,6 +288,7 @@ function connect() {
   frames.reset();
   updateControls();
   connectionStatus("Connecting…", "");
+  updateVersions();
   showMessage("Connecting to the KVM…");
   const url = new URL("/ws", location.href);
   url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
@@ -270,6 +309,7 @@ function connect() {
       if (typeof event.data === "string") {
         const config = JSON.parse(event.data);
         if (config.type !== "config") throw new Error("Unexpected configuration");
+        updateVersions(config.kvm_version, config.mcp_clients);
         void audio.configure(config.audio);
         if (config.mapping !== undefined) configureMapping(config.mapping);
         updateControls();
@@ -294,6 +334,7 @@ function connect() {
     renderedFrames = 0;
     byID("fps").textContent = "0 fps";
     connectionStatus("Reconnecting…", "disconnected");
+    updateVersions();
     showMessage("Connection lost. Reconnecting…");
     updateControls();
     if (!leaving) {
