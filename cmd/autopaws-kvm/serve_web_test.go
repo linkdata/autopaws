@@ -35,7 +35,8 @@ import (
 type viewerRuntime struct {
 	cancel  context.CancelFunc
 	done    chan struct{}
-	err     error // Read after done.
+	err     error        // Read after done.
+	logs    bytes.Buffer // Read after done.
 	api     net.Listener
 	web     net.Listener
 	manager *capture.Manager
@@ -53,7 +54,7 @@ func startViewerRuntime(t *testing.T, cfg config.Config, port hid.Transport, sou
 	bound := make(chan endpoint, 2)
 	go func() {
 		listens := 0
-		run.err = serveWith(ctx, cfg, io.Discard, runtimeFactories{
+		run.err = serveWith(ctx, cfg, &run.logs, runtimeFactories{
 			newTransport: func(serial.Options) (hid.Transport, error) { return port, nil },
 			newCapture: func(options capture.Options) (*capture.Manager, error) {
 				options.Device = "/dev/fake"
@@ -134,6 +135,21 @@ func runtimeViewerInput(t *testing.T, conn *websocket.Conn, data string) {
 	defer cancel()
 	if err := conn.Write(ctx, websocket.MessageText, []byte(data)); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestViewerURL(t *testing.T) {
+	for _, tt := range []struct {
+		address net.TCPAddr
+		want    string
+	}{
+		{net.TCPAddr{IP: net.IPv4zero, Port: 9330}, "http://127.0.0.1:9330/"},
+		{net.TCPAddr{IP: net.IPv6zero, Port: 9330}, "http://[::1]:9330/"},
+		{net.TCPAddr{IP: net.ParseIP("fe80::1"), Port: 9330, Zone: "en0"}, "http://[fe80::1%25en0]:9330/"},
+	} {
+		if got := viewerURL(&tt.address); got != tt.want {
+			t.Errorf("viewerURL(%v) = %q, want %q", &tt.address, got, tt.want)
+		}
 	}
 }
 
@@ -259,6 +275,12 @@ func TestRuntimeOptionalListenersShareCaptureAndInput(t *testing.T) {
 			}
 			if err := stopViewerRuntime(t, run); err != nil {
 				t.Fatal(err)
+			}
+			if run.web != nil {
+				address := run.web.Addr().String()
+				if !strings.Contains(run.logs.String(), `msg="Web listening" address=`+address+" url=http://"+address+"/") {
+					t.Fatalf("startup log omitted the bound viewer URL: %s", run.logs.String())
+				}
 			}
 			if run.web == nil && source.closes.Load() != 0 || run.web != nil && source.closes.Load() != 1 {
 				t.Fatal("runtime lost lazy/shared capture ownership")
@@ -452,7 +474,7 @@ func TestRuntimeWebStartupErrorsAndCanceledProductionCommands(t *testing.T) {
 		}
 	}
 	cfg := runtimeConfig()
-	cfg.API = ""
+	cfg.API, cfg.Web = "", ""
 	if err := serveWith(t.Context(), cfg, io.Discard, runtimeFactories{}); !errors.Is(err, config.ErrInvalid) || !strings.Contains(err.Error(), "listener") {
 		t.Fatalf("no-listener runtime did not reject before I/O:%v", err)
 	}

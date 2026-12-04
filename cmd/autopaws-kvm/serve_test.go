@@ -67,7 +67,7 @@ func (port *runtimeTransport) snapshot() (int, int, [][]byte) {
 
 func runtimeConfig() config.Config {
 	cfg := config.Defaults()
-	cfg.API, cfg.SerialDevice = "127.0.0.1:0", "/not-a-real-serial-device"
+	cfg.API, cfg.Web, cfg.SerialDevice = "127.0.0.1:0", "", "/not-a-real-serial-device"
 	cfg.ScreenWidth, cfg.ScreenHeight, cfg.MouseButtonMode = 1280, 720, "relative"
 	return cfg
 }

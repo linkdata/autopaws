@@ -11,10 +11,10 @@ for Intel and Apple silicon Macs. Install FFmpeg separately and put it on the da
 brew install ffmpeg
 ```
 
-[Connect the hardware](../README.md#hardware), then start the daemon with the viewer:
+[Connect the hardware](../README.md#hardware), then start the daemon.
 
 ```sh
-autopaws-kvm -web
+autopaws-kvm
 ```
 
 Open [the viewer](http://127.0.0.1:9330) and turn off **View only** to control the
@@ -49,7 +49,7 @@ Copy exact `avfoundation:NAME` selectors, quoting spaces. For example, to overri
 video selection and enable capture audio:
 
 ```sh
-autopaws-kvm -web \
+autopaws-kvm \
   -capture-device 'avfoundation:REPLACE_WITH_YOUR_VIDEO_NAME' \
   -audio-device 'avfoundation:REPLACE_WITH_YOUR_AUDIO_NAME'
 ```

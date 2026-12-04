@@ -65,11 +65,10 @@ On Debian/Ubuntu, grant device access, then sign out and back in:
 sudo usermod --append --groups dialout,video,audio "$USER"
 ```
 
-Run `autopaws-kvm` to start with defaults and API access. To enable the browser
-viewer, add `-web`:
+Start the daemon to serve the API and browser viewer on loopback.
 
 ```sh
-autopaws-kvm -web
+autopaws-kvm
 ```
 
 Open [the viewer](http://127.0.0.1:9330), turn off **View only**, then click the
@@ -85,6 +84,7 @@ keyboard layout only when needed; see [configuration](docs/configuration.md).
 Linux selects audio automatically; configure [macOS audio](docs/macos-setup.md#audio-and-recovery)
 or [Windows audio](docs/windows-setup.md#audio-recovery-and-shutdown) when needed.
 The API listens on `127.0.0.1:9329` and the viewer on `127.0.0.1:9330`.
+Use `-noweb` to run with only the API.
 For remote access, use [authentication and SSH forwarding](docs/security.md).
 If Linux audio is busy, follow the [WirePlumber setup](alsa/README.md#exclusive-access-with-wireplumber-05).
 

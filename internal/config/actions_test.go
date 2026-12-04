@@ -28,6 +28,8 @@ func TestStandaloneActions(t *testing.T) {
 		{"--version", "--list-devices=false"},
 		{"--version", "-config", filepath.Join(t.TempDir(), "missing")},
 		{"--list-devices", "-token-file", "missing"},
+		{"--version", "-web"},
+		{"-web", "--list-devices"},
 		{"-api=", "--version"},
 		{"serve"},
 		{"version"},
@@ -43,9 +45,13 @@ func TestStandaloneActions(t *testing.T) {
 			t.Fatalf("false selectors changed daemon defaults: %+v, %v, %v", cfg, action, err)
 		}
 	}
-	for _, args := range [][]string{{"-config", "missing", "--help"}, {"--version", "-config", "missing", "--help"}} {
+	for _, args := range [][]string{
+		{"-config", "missing", "--help"},
+		{"--version", "-config", "missing", "--help"},
+		{"-web", "-noweb", "-h"},
+	} {
 		if _, _, err := Parse(args); !errors.Is(err, flag.ErrHelp) {
-			t.Fatalf("help loaded configuration: %v", err)
+			t.Fatalf("Parse(%v) = %v; want help", args, err)
 		}
 	}
 }

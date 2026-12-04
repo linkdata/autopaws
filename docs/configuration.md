@@ -7,8 +7,11 @@ autopaws-kvm --help
 autopaws-kvm --version
 ```
 
-`-web` listens on `127.0.0.1:9330`; use `-web host:port` to choose an address.
-Use `-web=` to disable it, including when enabled in a configuration file.
+The viewer listens on `127.0.0.1:9330` by default. Use `-web host:port` or
+`-web=host:port` to choose an address. Bare `-web` keeps the configured value,
+including `web: ""`. Use `-noweb` or `-web=` to disable the viewer, including
+when a configuration file enables it. The daemon rejects `-web` and `-noweb`
+together.
 For a viewer without the API, add `-api ''`. At least one listener must be enabled.
 Use `--version` and `--list-devices` separately from daemon flags.
 
@@ -23,8 +26,8 @@ autopaws-mcp -config ./autopaws.yaml
 ```
 
 See [the example configuration](../examples/autopaws.yaml). YAML settings use the
-same names as their flags; `token` is YAML-only. `config`, `version` and `list-devices`
-are command-line only. Both binaries accept the same file, sharing
+same names as their flags; `token` is YAML-only. `config`, `version`, `list-devices`
+and `noweb` are command-line only. Both binaries accept the same file, sharing
 `api`, `token` and `token-file`.
 Each uses its own remaining settings; see [MCP options](mcp.md#options-and-tools)
 for client-specific settings. Relative file paths resolve from the
@@ -40,7 +43,7 @@ on another host, override it for MCP, for example
 | Setting | Default | Meaning |
 |---|---|---|
 | `api` | `127.0.0.1:9329` | JSON Lines API `host:port`; empty disables it |
-| `web` | empty | Viewer `host:port`; empty disables it |
+| `web` | `127.0.0.1:9330` | Viewer `host:port`; empty disables it |
 | `token` | empty | Inline shared secret for API, web and MCP; alternative to `token-file` |
 | `token-file` | empty | Read the shared secret from a UTF-8 file instead |
 | `serial-device` | empty | Serial path or Windows `COMn`; empty auto-detects CH340/CH341 |

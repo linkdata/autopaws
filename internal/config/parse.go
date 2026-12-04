@@ -42,9 +42,10 @@ func Parse(args []string) (Config, Action, error) {
 	flags := Defaults()
 	var path string
 	parsed := daemonFlags(&flags, &path, io.Discard)
-	var version, listDevices bool
-	actionFlags(parsed, &version, &listDevices)
-	if err := parsed.Parse(webArguments(args, parsed)); err != nil {
+	var version, listDevices, noWeb bool
+	commandFlags(parsed, &version, &listDevices, &noWeb)
+	args, bareWeb := webArguments(args, parsed)
+	if err := parsed.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
 			return Config{}, Daemon, flag.ErrHelp
 		}
@@ -54,13 +55,25 @@ func Parse(args []string) (Config, Action, error) {
 		return Config{}, Daemon, &argumentsError{args: parsed.Args()}
 	}
 	if version || listDevices {
-		if parsed.NFlag() != 1 {
+		if parsed.NFlag() != 1 || bareWeb {
 			return Config{}, Daemon, fmt.Errorf("%w: --version and --list-devices must be used alone", ErrUsage)
 		}
 		if version {
 			return Config{}, Version, nil
 		}
 		return Config{}, ListDevices, nil
+	}
+	webSpecified, noWebSpecified := bareWeb, false
+	parsed.Visit(func(value *flag.Flag) {
+		switch value.Name {
+		case "web":
+			webSpecified = true
+		case "noweb":
+			noWebSpecified = true
+		}
+	})
+	if webSpecified && noWebSpecified {
+		return Config{}, Daemon, fmt.Errorf("%w: -web and -noweb cannot be combined", ErrUsage)
 	}
 
 	resolved := Defaults()
@@ -72,17 +85,21 @@ func Parse(args []string) (Config, Action, error) {
 	if err := resolveSettings(parsed, path, settings, mcpFlags(&ignored, &unusedPath, io.Discard)); err != nil {
 		return Config{}, Daemon, err
 	}
+	if noWeb {
+		resolved.Web = ""
+	}
 	if err := resolved.Validate(); err != nil {
 		return Config{}, Daemon, err
 	}
 	return resolved, Daemon, nil
 }
 
-// Expand optional web addresses without changing flag values or positional arguments.
-func webArguments(args []string, settings *flag.FlagSet) []string {
-	args = append([]string(nil), args...)
-	for i := 0; i < len(args); i++ {
-		argument := args[i]
+// Remove bare web flags while preserving flag values and positional arguments.
+func webArguments(args []string, settings *flag.FlagSet) ([]string, bool) {
+	filtered := make([]string, 0, len(args))
+	var bareWeb bool
+	for len(args) > 0 {
+		argument := args[0]
 		if argument == "--" || argument == "-" || !strings.HasPrefix(argument, "-") {
 			break
 		}
@@ -91,16 +108,21 @@ func webArguments(args []string, settings *flag.FlagSet) []string {
 		if setting == nil {
 			break
 		}
-		if name == "web" && !assigned && (i+1 == len(args) || strings.HasPrefix(args[i+1], "-")) {
-			args[i] = argument + "=127.0.0.1:9330"
-		} else if !assigned {
+		args = args[1:]
+		if name == "web" && !assigned && (len(args) == 0 || strings.HasPrefix(args[0], "-")) {
+			bareWeb = true
+			continue
+		}
+		filtered = append(filtered, argument)
+		if !assigned && len(args) > 0 {
 			boolean, ok := setting.Value.(interface{ IsBoolFlag() bool })
 			if !ok || !boolean.IsBoolFlag() {
-				i++
+				filtered = append(filtered, args[0])
+				args = args[1:]
 			}
 		}
 	}
-	return args
+	return append(filtered, args...), bareWeb
 }
 
 func resolveSettings(parsed *flag.FlagSet, path string, settings, other *flag.FlagSet) (err error) {
@@ -129,8 +151,8 @@ func WriteUsage(output io.Writer) {
 	cfg := Defaults()
 	var path string
 	settings := daemonFlags(&cfg, &path, output)
-	var version, listDevices bool
-	actionFlags(settings, &version, &listDevices)
+	var version, listDevices, noWeb bool
+	commandFlags(settings, &version, &listDevices, &noWeb)
 	fmt.Fprintln(output, "Usage: autopaws-kvm [flags]")
 	fmt.Fprintln(output, "       autopaws-kvm --version")
 	fmt.Fprintln(output, "       autopaws-kvm --list-devices")
@@ -142,7 +164,7 @@ func daemonFlags(cfg *Config, path *string, output io.Writer) *flag.FlagSet {
 	settings.SetOutput(output)
 	settings.StringVar(path, "config", "", "Read only this YAML configuration file")
 	settings.StringVar(&cfg.API, "api", cfg.API, "API listen host:port; empty disables it (example 127.0.0.1:9329)")
-	settings.StringVar(&cfg.Web, "web", cfg.Web, "Web listen `[host:port]`; no address uses 127.0.0.1:9330; empty disables it")
+	settings.StringVar(&cfg.Web, "web", cfg.Web, "Web listen `[host:port]`. Bare -web is a no-op. An empty address disables the viewer.")
 	settings.StringVar(&cfg.TokenFile, "token-file", cfg.TokenFile, "Shared-secret UTF-8 file; alternative to YAML token")
 	settings.StringVar(&cfg.SerialDevice, "serial-device", cfg.SerialDevice, "Serial path or Windows COMn; empty auto-detects one CH340/CH341")
 	settings.IntVar(&cfg.SerialBaud, "serial-baud", cfg.SerialBaud, "Serial baud rate")
@@ -165,9 +187,10 @@ func daemonFlags(cfg *Config, path *string, output io.Writer) *flag.FlagSet {
 	return settings
 }
 
-func actionFlags(settings *flag.FlagSet, version, listDevices *bool) {
+func commandFlags(settings *flag.FlagSet, version, listDevices, noWeb *bool) {
 	settings.BoolVar(version, "version", false, "Print the version and exit; use alone")
 	settings.BoolVar(listDevices, "list-devices", false, "List devices and exit; use alone")
+	settings.BoolVar(noWeb, "noweb", false, "Disable the web viewer. Conflicts with -web.")
 }
 
 func loadFile(path string, settings ...*flag.FlagSet) error {

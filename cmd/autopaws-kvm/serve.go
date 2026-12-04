@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/url"
 	"os/exec"
 	"runtime"
 	"time"
@@ -229,8 +230,9 @@ func serveWith(ctx context.Context, cfg config.Config, output io.Writer, factori
 		go func() { served <- apiServer.Serve(runtimeCtx, apiListener) }()
 	}
 	if httpServer != nil {
-		warnExposed(logger, "Web", webListener.Addr(), secret)
-		logger.Info("Web listening", "address", webListener.Addr().String())
+		address := webListener.Addr()
+		warnExposed(logger, "Web", address, secret)
+		logger.Info("Web listening", "address", address.String(), "url", viewerURL(address))
 		go func() {
 			err := httpServer.Serve(webListener)
 			if errors.Is(err, http.ErrServerClosed) {
@@ -254,6 +256,18 @@ func serveWith(ctx context.Context, cfg config.Config, output io.Writer, factori
 		apiServer.Wait()
 	}
 	return errors.Join(serveErr, closeErr)
+}
+
+func viewerURL(address net.Addr) string {
+	if tcp, ok := address.(*net.TCPAddr); ok && tcp.IP.IsUnspecified() {
+		ip := net.IPv6loopback
+		if tcp.IP.To4() != nil {
+			ip = net.IPv4(127, 0, 0, 1)
+		}
+		address = &net.TCPAddr{IP: ip, Port: tcp.Port}
+	}
+	link := url.URL{Scheme: "http", Host: address.String(), Path: "/"}
+	return link.String()
 }
 
 // Watch metadata without subscribing: idle daemons must not open capture hardware.
