@@ -18,6 +18,7 @@ import (
 	"github.com/linkdata/autopaws/capture"
 	"github.com/linkdata/autopaws/devices"
 	"github.com/linkdata/autopaws/hid"
+	"github.com/linkdata/autopaws/internal/buildversion"
 	"github.com/linkdata/autopaws/internal/config"
 	"github.com/linkdata/autopaws/internal/token"
 	"github.com/linkdata/autopaws/serial"
@@ -159,7 +160,14 @@ func serveWith(ctx context.Context, cfg config.Config, output io.Writer, factori
 		if factories.audioOptions != nil {
 			audio = factories.audioOptions(cfg.AudioDevice)
 		}
-		viewer, err = web.New(controller, mouse, video, web.Options{Token: secret, FPS: cfg.WebFPS, Logger: logger, KeyLogger: keys, Audio: audio})
+		webOptions := web.Options{
+			Token: secret, FPS: cfg.WebFPS, Logger: logger, KeyLogger: keys, Audio: audio,
+			KVMVersion: buildversion.Current(version),
+		}
+		if apiServer != nil {
+			webOptions.WatchMCPClients = apiServer.WatchMCPClients
+		}
+		viewer, err = web.New(controller, mouse, video, webOptions)
 		if err != nil {
 			return errors.Join(fmt.Errorf("create web viewer: %w", err), closeOwners())
 		}

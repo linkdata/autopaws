@@ -3,6 +3,8 @@
 
 # autopaws
 
+<img src="web/assets/icon-192.png" alt="AutoPaws paw-in-monitor logo" width="72">
+
 autopaws controls a computer through a CH9329 USB HID adapter and a USB HDMI
 capture card. It provides a browser KVM viewer with keyboard, mouse, video and
 audio, plus a JSON Lines API and an MCP server for automation. The target needs
@@ -72,6 +74,9 @@ autopaws-kvm -web
 
 Open [the viewer](http://127.0.0.1:9330), turn off **View only**, then click the
 image to focus input. Check pointer alignment before clicking target controls.
+The toolbar shows the KVM build version. Open **MCP clients** to see the version,
+binary path, and connection address of each reporting `autopaws-mcp` process,
+along with its host app name and version when supplied.
 Use one operator at a time. See [mouse compatibility](docs/target-setup.md#mouse-compatibility)
 for macOS targets.
 
@@ -94,7 +99,8 @@ CGO_ENABLED=0 go build -trimpath -o dist/ ./cmd/...
 ```
 
 In PowerShell, set `$env:CGO_ENABLED = '0'` before `go build`.
-Both commands build on all supported hosts. Source builds report version `devel`.
+Both commands build on all supported hosts. Source builds use Go's embedded
+module version when available and `devel` otherwise.
 Install the binaries from `dist/` using the steps above.
 
 Before submitting changes, run the [local CI gate](docs/development.md#local-ci-gate).

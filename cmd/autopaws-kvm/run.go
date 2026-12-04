@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 
+	"github.com/linkdata/autopaws/internal/buildversion"
 	"github.com/linkdata/autopaws/internal/config"
 )
 
@@ -35,7 +36,7 @@ func run(ctx context.Context, args []string, stdout, stderr io.Writer, hooks com
 	}
 	switch action {
 	case config.Version:
-		fmt.Fprintln(stdout, "autopaws-kvm", version)
+		fmt.Fprintln(stdout, "autopaws-kvm", buildversion.Current(version))
 		return 0
 	case config.ListDevices:
 		if hooks.listDevices == nil {

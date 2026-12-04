@@ -162,7 +162,7 @@ function pcm(generation, sequence, {sampleRate = 48000, channels = 2, sampleFram
 async function viewer(t, {nativeAudio = false, secureContext = nativeAudio,
   missingWorklet = false, prefixedAudio = false, resumeRequiresRetry = false, audioLoad = null,
   href = "http://127.0.0.1:9999/", storage = new Map(), storageBlocked = false,
-  pixelRatio = 1, layoutFromParent = false, viewportRect = null} = {}) {
+  pixelRatio = 1, layoutFromParent = false, viewportRect = null, legacyMarkup = false} = {}) {
   const clock = new Clock();
   const window = new Events();
   window.isSecureContext = secureContext;
@@ -238,8 +238,10 @@ async function viewer(t, {nativeAudio = false, secureContext = nativeAudio,
   document.documentElement = new Element(document, "html");
   document.activeElement = document.body;
   document.createElement = () => new Element(document);
+  const versionIDs = ["versions", "mcp-client-list", "mcp-clients-empty"];
   const ids = ["toolbar", "viewport", "screen", "message", "status", "resolution", "ctrl-alt-del", "alt-tab",
     "view-only", "cursor", "scaling", "fullscreen", "toolbar-handle", "capability-list", "capabilities", "fps", "audio",
+    ...(legacyMarkup ? [] : versionIDs),
     ...["mode", "reset", "status", "instructions", "apply",
       "offset-x", "offset-y", "width", "height", "span-x", "span-y", "span-width", "span-height"].map(id => `mapping-${id}`)];
   const elements = Object.fromEntries(ids.map(id => [id, new Element(document, id)]));
@@ -252,6 +254,7 @@ async function viewer(t, {nativeAudio = false, secureContext = nativeAudio,
     elements.viewport.clientHeight = viewportRect.height;
   }
   document.getElementById = id => {
+    if (legacyMarkup && versionIDs.includes(id)) return null;
     assert.ok(elements[id], `unexpected element ${id}`);
     return elements[id];
   };
@@ -395,6 +398,69 @@ function pointerMapping(revision, options = {}) {
   return {mode: "legacy", revision: String(revision), ready: true,
     frame_generation: "1", after_sequence: "0", ...options};
 }
+
+test("viewer keeps KVM in the toolbar and lists each live MCP client", async t => {
+  const h = await viewer(t);
+  const {versions, "mcp-client-list": clients, "mcp-clients-empty": empty} = h.elements;
+  const audio = {status: "unavailable", generation: "0"};
+  const config = fields => JSON.stringify({type: "config", audio, ...fields});
+  const windowsPath = String.raw`C:\Program  Files\AutoPaws\autopaws-mcp.exe`;
+  const connected = [
+    {version: "v0.9.2", address: "127.0.0.1:51800", path: "/opt/AutoPaws <test>/autopaws-mcp",
+      client_name: "Codex <test>", client_version: "1.2.3"},
+    {version: "v0.9.1", address: "[::1]:51801", path: windowsPath, client_name: "Claude"},
+    {version: "v0.9.1", address: "192.0.2.10:51802", client_version: "2.3.4"},
+  ];
+  const shown = () => clients.children.map(item => item.children.map(part => part.textContent));
+  assert.equal(versions.hidden, true);
+  assert.equal(clients.hidden, true);
+  assert.equal(empty.hidden, false);
+
+  await h.socket.message(config({kvm_version: "v0.9.2", mcp_clients: connected}));
+  assert.equal(versions.hidden, false);
+  assert.equal(versions.textContent, "v0.9.2");
+  assert.deepEqual(shown(), [
+    ["v0.9.2 · 127.0.0.1:51800", "Host app Codex <test> 1.2.3", "/opt/AutoPaws <test>/autopaws-mcp"],
+    ["v0.9.1 · [::1]:51801", "Host app Claude", windowsPath],
+    ["v0.9.1 · 192.0.2.10:51802", "Host app version 2.3.4"],
+  ]);
+  assert.equal(clients.hidden, false);
+  assert.equal(empty.hidden, true);
+  await h.socket.message(config({kvm_version: "v0.9.2"}));
+  assert.equal(versions.textContent, "v0.9.2");
+  assert.equal(clients.hidden, true);
+  assert.equal(empty.hidden, false);
+
+  await h.socket.message(config({kvm_version: "v0.9.2", mcp_clients: connected}));
+  const previous = h.socket;
+  previous.close(1006, "reconnect");
+  await settle();
+  assert.equal(versions.hidden, true);
+  assert.equal(versions.textContent, "");
+  assert.deepEqual(clients.children, []);
+  assert.equal(clients.hidden, true);
+  assert.equal(empty.hidden, false);
+  h.clock.advance(500);
+  await h.socket.open();
+  await h.socket.message(config({}));
+  await previous.message(config({kvm_version: "v0.9.2", mcp_clients: connected}));
+  assert.equal(versions.hidden, true, "an older daemon or stale socket must leave versions hidden");
+  assert.deepEqual(clients.children, []);
+  await h.socket.message(config({kvm_version: "v0.9.3", mcp_clients: [{version: "v0.9.3", address: "127.0.0.1:51803"}]}));
+  assert.equal(versions.textContent, "v0.9.3");
+  assert.deepEqual(shown(), [["v0.9.3 · 127.0.0.1:51803"]]);
+});
+
+test("version configuration still works when an older page lacks version markup", async t => {
+  const h = await viewer(t, {legacyMarkup: true});
+  await h.socket.message(JSON.stringify({
+    type: "config", audio: {status: "unavailable", generation: "0"},
+    kvm_version: "v0.9.2", mcp_clients: [{version: "v0.9.1", address: "127.0.0.1:51800"}],
+  }));
+  assert.deepEqual(h.socket.closes, []);
+  await h.show();
+  assert.equal(h.draws.length, 1);
+});
 
 test("mapping changes discard queued hover, invalidate old decodes and gate goals on fresh configured frames", async t => {
   const h = await viewer(t);

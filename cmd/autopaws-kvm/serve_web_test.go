@@ -6,10 +6,12 @@ import (
 	"bytes"
 	"context"
 	"encoding/binary"
+	"encoding/json"
 	"errors"
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -18,10 +20,12 @@ import (
 
 	"github.com/coder/websocket"
 	"github.com/linkdata/autopaws/apiclient"
+	"github.com/linkdata/autopaws/apiwire"
 	"github.com/linkdata/autopaws/capture"
 	"github.com/linkdata/autopaws/ch9329"
 	"github.com/linkdata/autopaws/devices"
 	"github.com/linkdata/autopaws/hid"
+	"github.com/linkdata/autopaws/internal/buildversion"
 	"github.com/linkdata/autopaws/internal/config"
 	"github.com/linkdata/autopaws/serial"
 	"github.com/linkdata/autopaws/v4l2"
@@ -131,6 +135,56 @@ func runtimeViewerInput(t *testing.T, conn *websocket.Conn, data string) {
 	if err := conn.Write(ctx, websocket.MessageText, []byte(data)); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func TestRuntimeViewerTracksMCPConnections(t *testing.T) {
+	cfg := runtimeConfig()
+	cfg.Web = "127.0.0.1:0"
+	run := startViewerRuntime(t, cfg, &runtimeTransport{}, newRuntimeVideoSource(), nil)
+	viewer := dialRuntimeViewer(t, run.web)
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	const binaryPath = "/fixture bin/autopaws-mcp"
+	const clientName, clientVersion = "fixture-agent", "1.2.3"
+	readClients := func(want int) []apiwire.MCPClient {
+		t.Helper()
+		for {
+			kind, data, err := viewer.Read(ctx)
+			if err != nil {
+				t.Fatalf("waiting for %d MCP clients: %v", want, err)
+			}
+			var config struct {
+				KVMVersion string              `json:"kvm_version"`
+				MCPClients []apiwire.MCPClient `json:"mcp_clients"`
+			}
+			if kind != websocket.MessageText || json.Unmarshal(data, &config) != nil || config.KVMVersion != buildversion.Current(version) {
+				t.Fatalf("unexpected viewer config: %s", data)
+			}
+			if len(config.MCPClients) == want {
+				return config.MCPClients
+			}
+		}
+	}
+	registration, disconnect := context.WithCancel(ctx)
+	defer disconnect()
+	done := make(chan error, 1)
+	go func() {
+		client := apiclient.New(run.api.Addr().String())
+		done <- client.Call(registration, "register_mcp", map[string]string{
+			"version": "v0.9.1", "path": binaryPath, "client_name": clientName, "client_version": clientVersion,
+		}, nil)
+	}()
+	client := readClients(1)[0]
+	address, err := netip.ParseAddrPort(client.Address)
+	if client.Version != "v0.9.1" || client.Path != binaryPath || client.ClientName != clientName || client.ClientVersion != clientVersion ||
+		err != nil || !address.Addr().IsLoopback() || address.Port() == 0 {
+		t.Fatalf("viewer MCP client = %+v, address error = %v", client, err)
+	}
+	disconnect()
+	if err := receiveRuntime(t, done); !errors.Is(err, context.Canceled) {
+		t.Fatalf("MCP registration returned %v", err)
+	}
+	readClients(0)
 }
 
 func TestRuntimeOptionalListenersShareCaptureAndInput(t *testing.T) {

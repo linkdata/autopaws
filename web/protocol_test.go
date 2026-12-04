@@ -189,6 +189,8 @@ func TestStaticAssetsAndAdmission(t *testing.T) {
 		{"/manifest.json", "manifest.json", "application/manifest+json"},
 		{"/sw.js", "sw.js", "text/javascript; charset=utf-8"},
 		{"/icon.svg", "icon.svg", "image/svg+xml"},
+		{"/icon.png", "icon.png", "image/png"},
+		{"/icon-192.png", "icon-192.png", "image/png"},
 	} {
 		want, err := os.ReadFile("assets/" + asset.file)
 		if err != nil {

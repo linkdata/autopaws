@@ -5,14 +5,15 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#111827">
   <title>autopaws</title>
-  <link rel="icon" href="/icon.svg" type="image/svg+xml">
+  <link rel="icon" href="/icon-192.png" type="image/png" sizes="192x192">
   <link rel="manifest" href="/manifest.json">
   <link rel="stylesheet" href="/viewer.css">
 </head>
 <body>
   <header id="toolbar" class="toolbar" aria-label="KVM controls">
     <button id="toolbar-handle" class="handle" title="Drag to move toolbar; arrow keys also move it" aria-label="Move toolbar">⠿</button>
-    <strong class="brand">autopaws</strong>
+    <strong class="brand"><img src="/icon-192.png" width="20" height="20" alt="">autopaws</strong>
+    <span id="versions" class="versions" role="group" aria-label="KVM daemon version" hidden></span>
     <span id="status" class="status" role="status" aria-live="polite">Connecting…</span>
     <span id="resolution" class="resolution" aria-label="Captured resolution" title="Captured pixels before viewer scaling">Capture: —</span>
     <span id="fps" class="fps" aria-label="Rendered frame rate">0 fps</span>
@@ -29,30 +30,39 @@
     <canvas id="screen" width="1" height="1" aria-label="Target video">Live target screen.</canvas>
   </main>
   <div id="message" class="message" role="status">Connecting to the KVM…</div>
-  <details id="capabilities" class="capabilities" hidden>
-    <summary>Browser capabilities</summary>
-    <ul id="capability-list"></ul>
-  </details>
-  <details id="mapping" class="mapping">
-    <summary>Pointer setup</summary>
-    <p id="mapping-status" role="status">Waiting for pointer settings…</p>
-    <div class="mapping-row">
-      <label>Mode <select id="mapping-mode"><option value="legacy">Single or mirrored display</option><option value="extended">Extended display mapping</option></select></label>
-      <button id="mapping-reset" type="button">Reset</button>
+  <div class="viewer-panels">
+    <details id="mapping" class="mapping">
+      <summary>Pointer setup</summary>
+      <p id="mapping-status" role="status">Waiting for pointer settings…</p>
+      <div class="mapping-row">
+        <label>Mode <select id="mapping-mode"><option value="legacy">Single or mirrored display</option><option value="extended">Extended display mapping</option></select></label>
+        <button id="mapping-reset" type="button">Reset</button>
+      </div>
+      <p id="mapping-instructions">Choose extended display mapping to set the captured display's position and size within the desktop area reached by absolute input. Use the same desktop coordinates for every value; display size can differ from capture resolution.</p>
+      <div class="mapping-fields">
+        <label>Captured display offset X <input id="mapping-offset-x" type="number" step="1"></label>
+        <label>Captured display offset Y <input id="mapping-offset-y" type="number" step="1"></label>
+        <label>Native display width <input id="mapping-width" type="number" min="2" step="1"></label>
+        <label>Native display height <input id="mapping-height" type="number" min="2" step="1"></label>
+        <label>Input span X <input id="mapping-span-x" type="number" step="1"></label>
+        <label>Input span Y <input id="mapping-span-y" type="number" step="1"></label>
+        <label>Input span width <input id="mapping-span-width" type="number" min="2" step="1"></label>
+        <label>Input span height <input id="mapping-span-height" type="number" min="2" step="1"></label>
+      </div>
+      <button id="mapping-apply" type="button">Apply</button>
+    </details>
+    <div class="viewer-info">
+      <details id="capabilities" class="capabilities" hidden>
+        <summary>Browser capabilities</summary>
+        <ul id="capability-list"></ul>
+      </details>
+      <details id="mcp-clients" class="mcp-clients">
+        <summary>MCP clients</summary>
+        <p id="mcp-clients-empty">No MCP clients reported.</p>
+        <ul id="mcp-client-list" hidden></ul>
+      </details>
     </div>
-    <p id="mapping-instructions">Choose extended display mapping to set the captured display's position and size within the desktop area reached by absolute input. Use the same desktop coordinates for every value; display size can differ from capture resolution.</p>
-    <div class="mapping-fields">
-      <label>Captured display offset X <input id="mapping-offset-x" type="number" step="1"></label>
-      <label>Captured display offset Y <input id="mapping-offset-y" type="number" step="1"></label>
-      <label>Native display width <input id="mapping-width" type="number" min="2" step="1"></label>
-      <label>Native display height <input id="mapping-height" type="number" min="2" step="1"></label>
-      <label>Input span X <input id="mapping-span-x" type="number" step="1"></label>
-      <label>Input span Y <input id="mapping-span-y" type="number" step="1"></label>
-      <label>Input span width <input id="mapping-span-width" type="number" min="2" step="1"></label>
-      <label>Input span height <input id="mapping-span-height" type="number" min="2" step="1"></label>
-    </div>
-    <button id="mapping-apply" type="button">Apply</button>
-  </details>
+  </div>
   <script type="module" src="/viewer.mjs"></script>
 </body>
 </html>

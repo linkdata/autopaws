@@ -42,13 +42,15 @@ func dialViewer(t *testing.T, fixture fixture) *websocket.Conn {
 	t.Cleanup(func() { _ = conn.CloseNow() })
 	kind, data := readViewer(t, conn)
 	var config struct {
-		Type    string
-		Audio   audioConfig
-		Mapping mappingConfig
+		Type       string
+		Audio      audioConfig
+		Mapping    mappingConfig
+		KVMVersion string `json:"kvm_version"`
 	}
 	if kind != websocket.MessageText || json.Unmarshal(data, &config) != nil || config.Type != "config" ||
-		config.Audio.Status != "unavailable" || config.Audio.Generation != "0" || config.Mapping.Revision == "" || !config.Mapping.Ready {
-		t.Fatalf("first message was not precise audio config: %d,%s", kind, data)
+		config.Audio.Status != "unavailable" || config.Audio.Generation != "0" || config.Mapping.Revision == "" || !config.Mapping.Ready ||
+		config.KVMVersion != fixture.server.options.KVMVersion {
+		t.Fatalf("unexpected first viewer config: %d,%s", kind, data)
 	}
 	return conn
 }
@@ -74,7 +76,7 @@ func sendViewer(t *testing.T, conn *websocket.Conn, message string) {
 }
 
 func TestWebSocketVideoUsesSharedCaptureAndUnchangedJPEG(t *testing.T) {
-	fixture := newFixture(t, Options{FPS: 120})
+	fixture := newFixture(t, Options{FPS: 120, KVMVersion: "v0.9.2"})
 	conn := dialViewer(t, fixture)
 	receive(t, fixture.source.opened)
 	imageData := sourceJPEG(t)

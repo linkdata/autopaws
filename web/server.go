@@ -19,6 +19,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+	"github.com/linkdata/autopaws/apiwire"
 	"github.com/linkdata/autopaws/capture"
 	"github.com/linkdata/autopaws/hid"
 	"github.com/linkdata/autopaws/internal/token"
@@ -28,17 +29,19 @@ import (
 // ErrOptions indicates invalid server options or missing dependencies.
 var ErrOptions = errors.New("invalid web options")
 
-// Options configures viewer pacing, authentication, logging and audio.
+// Options configures viewer pacing, authentication, logging, audio and build versions.
 //
 // Zero FPS uses 20; zero WriteTimeout uses one second. Video's minimum budget
 // is one second plus its payload size at 1 MiB/s, capped at 33 seconds.
 // Nil loggers disable their respective records.
 type Options struct {
 	Token             string
+	KVMVersion        string
 	FPS               int
 	WriteTimeout      time.Duration
 	Logger, KeyLogger *slog.Logger
-	Audio             *AudioOptions // Nil preserves a video/input-only server without probes.
+	Audio             *AudioOptions                                 // Nil preserves a video/input-only server without probes.
+	WatchMCPClients   func() ([]apiwire.MCPClient, <-chan struct{}) // Optional snapshot and change notification.
 }
 
 // Server is an [http.Handler] with tracked WebSocket lifetimes.
@@ -212,7 +215,7 @@ func (server *Server) Wait() {
 }
 
 //go:embed assets/index.html assets/viewer.mjs assets/viewer-helpers.mjs assets/viewer.css
-//go:embed assets/manifest.json assets/sw.js assets/icon.svg assets/audio-playback.mjs assets/audio-worklet.mjs
+//go:embed assets/manifest.json assets/sw.js assets/icon.svg assets/icon.png assets/icon-192.png assets/audio-playback.mjs assets/audio-worklet.mjs
 //go:embed assets/mapping.mjs
 var pageAssets embed.FS
 
@@ -232,6 +235,8 @@ func serveAsset(output http.ResponseWriter, request *http.Request) {
 		contentType = "application/manifest+json"
 	case "/icon.svg":
 		contentType = "image/svg+xml"
+	case "/icon.png", "/icon-192.png":
+		contentType = "image/png"
 	default:
 		path = "/index.html"
 	}
