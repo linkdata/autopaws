@@ -52,7 +52,8 @@ const setupWindows = setupInputRules + `- [ ] No visible idle PowerShell: @win_r
 const setupMacOS = setupInputRules + `- [ ] No visible idle Terminal: @mac_spotlight@ Confirm Spotlight focus.
 - [ ] If launching: @terminal_name@ Exact name only: @launch_terminal@
 ` + setupLauncherRecovery + `- [ ] Require visible, focused idle prompt and empty input on capture. Otherwise stop; ask user to open/move/focus terminal.
-` + setupKeyboardPOSIX + `- [ ] Then setup_macos_displays({}).`
+` + setupKeyboardPOSIX + `- [ ] macOS defaults to Natural scrolling, which reverses wheel direction. After setup, positive mouse_scroll amounts scroll down and negative amounts scroll up with Natural scrolling on. Reverse the signs when off. Verify visually away from page edges.
+- [ ] Then setup_macos_displays({}).`
 
 const setupLinux = setupInputRules + `- [ ] Keep visible idle terminal. Otherwise, if Ctrl+Alt+T is a known terminal shortcut: @linux_shortcut@
 - [ ] If launching without a known shortcut, on GNOME: @gnome_search@ @terminal_name@ Exact name only: @launch_terminal@

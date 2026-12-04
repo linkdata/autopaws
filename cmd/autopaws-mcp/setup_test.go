@@ -87,6 +87,12 @@ func checkSetupFlow(t *testing.T, options mcpOptions) {
 		if hasWait != wantWait {
 			t.Errorf("%s wait_for presence = %t, want %t", name, hasWait, wantWait)
 		}
+		if strings.Contains(text, "Natural scrolling") != (name == "setup_macos") {
+			t.Errorf("%s has unexpected Natural scrolling guidance", name)
+		}
+	}
+	if !strings.Contains(texts["setup_macos"], "positive mouse_scroll amounts scroll down and negative amounts scroll up") {
+		t.Error("macOS setup must describe the Natural scrolling wheel directions")
 	}
 	root := texts["setup"]
 	capture := strings.Index(root, "capture_screen")
