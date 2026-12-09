@@ -549,6 +549,27 @@ func TestMappingInvalidationCancelsDragAndRejectsOldRevision(t *testing.T) {
 	})
 }
 
+func TestMappingChangeDuringWriteDoesNotReportTransportFailure(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		browser, transport := browserFixture(t, "absolute")
+		transport.writeHook = func(ctx context.Context, call int, _ []byte) error {
+			if call == 1 {
+				<-ctx.Done()
+			}
+			return ctx.Err()
+		}
+		done := make(chan error, 1)
+		go func() { done <- browser.Move(t.Context(), 100, 200) }()
+		synctest.Wait()
+		if err := browser.mouse.ResetMapping(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+		if err := <-done; !errors.Is(err, ErrMappingChanged) || !errors.Is(err, context.Canceled) || errors.Is(err, ErrTransport) {
+			t.Fatalf("expected a mapping cancellation without a transport failure, got %v", err)
+		}
+	})
+}
+
 func TestMappingInvalidatesQueuedActionBeforeWrite(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		controller, mouse, transport := mouseFixture(t, MouseOptions{Width: 4096, Height: 4096})

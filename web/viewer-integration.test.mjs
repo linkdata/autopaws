@@ -382,8 +382,8 @@ async function viewer(t, {nativeAudio = false, secureContext = nativeAudio,
       decodes[index].reject(new Error("unreadable JPEG"));
       await settle();
     },
-    mouse(type, {target = elements.screen, clientX = 100, clientY = 70, buttons = 0, ...fields} = {}) {
-      return target.fire(type, {clientX, clientY, buttons, ...fields}, true).event;
+    mouse(type, {target = elements.screen, clientX = 100, clientY = 70, button = 0, buttons = 0, ...fields} = {}) {
+      return target.fire(type, {clientX, clientY, button, buttons, ...fields}, true).event;
     },
     key(type, code, repeat = false) { return elements.viewport.fire(type, {code, repeat}, true).event; },
     async click(id) { await elements[id].fire("click", {}, true).done; await settle(); },
@@ -657,14 +657,18 @@ test("normal mouseup preserves modifiers and every mouse-button mask transition"
   h.key("keydown", "ControlLeft");
   h.key("keydown", "ControlLeft", true);
   h.mouse("mousedown", {buttons: 1});
-  h.mouse("mousedown", {buttons: 3});
-  h.mouse("mouseup", {buttons: 1, target: h.document.body});
+  h.mouse("mousedown", {button: 2, buttons: 3});
+  h.mouse("mousedown", {button: 1, buttons: 7});
+  h.mouse("mouseup", {button: 1, buttons: 3, target: h.document.body});
+  h.mouse("mouseup", {button: 2, buttons: 1, target: h.document.body});
   h.mouse("mouseup", {buttons: 0, target: h.document.body});
   h.key("keyup", "ControlLeft");
   assert.deepEqual(h.sent, [
     {type: "keydown", code: "ControlLeft"},
     {type: "mousedown", x: 0, y: 0, buttons: 1},
     {type: "mousedown", x: 0, y: 0, buttons: 3},
+    {type: "mousedown", x: 0, y: 0, buttons: 7},
+    {type: "mouseup", x: 0, y: 0, buttons: 3},
     {type: "mouseup", x: 0, y: 0, buttons: 1},
     {type: "mouseup", x: 0, y: 0, buttons: 0},
     {type: "keyup", code: "ControlLeft"},
@@ -754,6 +758,69 @@ test("reconnect ignores old image and delayed Blob work, with no held input repl
   await h.image(2);
   assert.equal(h.draws.length, 2);
   assert.equal(h.elements.status.textContent, "Connected");
+});
+
+test("an input failure keeps video playing and retries without replaying held input", async t => {
+  const h = await viewer(t);
+  const mapping = pointerMapping(1);
+  const report = inputError => h.socket.message(JSON.stringify({type: "config",
+    audio: {status: "unavailable", generation: "0"}, mapping, input_error: inputError}));
+  const failure = "No CH340/CH341 serial device found. Reconnect the adapter to the KVM host.";
+  await report();
+  await h.click("view-only");
+  await h.show();
+  h.key("keydown", "KeyA");
+  h.mouse("mousedown", {buttons: 1});
+  h.mouse("mousemove", {clientX: 200, buttons: 1});
+
+  await report(failure);
+  const socket = h.socket;
+  assert.equal(h.elements.status.textContent, `Keyboard and mouse unavailable. ${failure}`);
+  assert.equal(h.elements["ctrl-alt-del"].disabled, true);
+  assert.equal(h.elements["mapping-apply"].disabled, true);
+  assert.equal(h.elements["mapping-reset"].disabled, true);
+  assert.equal(h.key("keydown", "KeyB").defaultPrevented, false);
+  assert.equal(h.elements.message.hidden, true);
+  await h.show(1, 2);
+  assert.equal(h.draws.length, 2);
+  assert.deepEqual(socket.closes, []);
+  h.clock.advance(999);
+  assert.deepEqual(h.sent.map(event => event.type), ["keydown", "mousedown"]);
+  await report(failure);
+  h.clock.advance(1);
+  assert.deepEqual(h.sent.at(-1), {type: "retry_input"});
+  h.clock.advance(1000);
+  assert.deepEqual(h.sent.slice(-2), [{type: "retry_input"}, {type: "retry_input"}]);
+
+  await report();
+  assert.equal(h.elements.status.textContent, "Connected");
+  assert.equal(h.elements["ctrl-alt-del"].disabled, false);
+  assert.equal(h.elements["mapping-apply"].disabled, false);
+  assert.equal(h.elements["mapping-reset"].disabled, false);
+  h.key("keyup", "KeyA");
+  h.clock.advance(1000);
+  assert.equal(h.sent.length, 4, "old input and retry timers stay cleared");
+  h.mouse("mousedown", {button: 2, buttons: 3});
+  h.mouse("mouseup", {button: 2, buttons: 1});
+  h.mouse("mouseup");
+  assert.deepEqual(h.sent.slice(4).map(({type, buttons}) => ({type, buttons})), [
+    {type: "mousedown", buttons: 2}, {type: "mouseup", buttons: 0},
+  ], "a left button held through the outage is not applied alongside a fresh right click");
+  h.key("keydown", "KeyA");
+  h.key("keyup", "KeyA");
+  assert.deepEqual(h.sent.slice(-2), [{type: "keydown", code: "KeyA"}, {type: "keyup", code: "KeyA"}]);
+
+  h.document.fullscreenElement = h.document.documentElement;
+  h.elements.toolbar.classList.add("is-hidden");
+  await report(failure);
+  assert.equal(h.elements.toolbar.classList.contains("is-hidden"), false);
+  socket.close(1006, "network lost");
+  await settle();
+  h.clock.advance(500);
+  await h.socket.open();
+  h.clock.advance(1800);
+  assert.deepEqual(h.sent, [], "a retry timer from the old socket cannot send on its replacement");
+  assert.equal(h.elements.toolbar.classList.contains("is-hidden"), true, "fullscreen toolbar resumes auto-hide");
 });
 
 test("view-only, focus and visibility gates release only owned state and gate shortcuts", async t => {

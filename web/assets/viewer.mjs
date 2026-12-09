@@ -33,6 +33,7 @@ const macOSMouse = byID("macos-mouse");
 const shortcutButtons = [byID("ctrl-alt-del"), byID("alt-tab")];
 let socket = null;
 let reconnectTimer = null;
+let inputRetryTimer = null;
 let reconnectDelay = 500;
 let leaving = false;
 let localCursor = true;
@@ -139,6 +140,7 @@ function updateControls() {
   byID("scaling").setAttribute("aria-pressed", String(nativeSize));
   byID("scaling").textContent = nativeSize ? "1:1" : "Fit";
   for (const button of shortcutButtons) button.disabled = !input.enabled;
+  for (const id of ["mapping-apply", "mapping-reset"]) byID(id).disabled = inputRetryTimer !== null;
   canvas.style.cursor = input.enabled && pointerReady() ? (localCursor ? "crosshair" : "none") : "default";
 }
 
@@ -188,8 +190,30 @@ function explainCapability(name, text) {
 }
 
 function connectionStatus(text, className) {
-  status.textContent = text;
+  if (status.textContent !== text) status.textContent = text;
   status.className = `status ${className}`;
+}
+
+function stopInputRetry() {
+  if (inputRetryTimer === null) return;
+  clearInterval(inputRetryTimer);
+  inputRetryTimer = null;
+  if (!leaving) showToolbar();
+}
+
+function configureInput(error) {
+  if (typeof error === "string" && error) {
+    input.setConnected(false);
+    connectionStatus(`Keyboard and mouse unavailable. ${error}`, "");
+    if (inputRetryTimer === null) {
+      inputRetryTimer = setInterval(() => send({type: "retry_input"}), 1000);
+      showToolbar();
+    }
+    return;
+  }
+  stopInputRetry();
+  input.setConnected(true);
+  connectionStatus("Connected", "connected");
 }
 
 function updateVersions(kvm, clients) {
@@ -329,6 +353,7 @@ function connect() {
         const mode = config.mouse_button_mode;
         defaultButtonMode = mode === "absolute" || mode === "relative" ? mode : null;
         void audio.configure(config.audio);
+        configureInput(config.input_error);
         if (config.mapping !== undefined) configureMapping(config.mapping);
         updateControls();
         return;
@@ -345,6 +370,7 @@ function connect() {
   connection.addEventListener("error", () => connection.close());
   connection.addEventListener("close", () => {
     if (socket !== connection) return;
+    stopInputRetry();
     input.setConnected(false);
     defaultButtonMode = null;
     void audio.reset();
@@ -396,11 +422,14 @@ window.addEventListener("mousedown", event => {
   const {buttons} = input.held;
   if (event.target !== canvas && buttons === 0) return;
   event.preventDefault();
+  const pressed = [1, 4, 2][event.button];
+  if (pressed === undefined) return;
   const position = pointerPosition(event);
   if (!position || !pointerReady()) return;
   // macOS may need the cursor positioned before the absolute button press.
   if (buttons === 0 && absoluteButtons()) input.move(position.x, position.y, 0);
-  input.button("mousedown", position.x, position.y, event.buttons & 7);
+  // Only a fresh press can reclaim a button held through an input reset.
+  input.button("mousedown", position.x, position.y, pressed | (buttons & event.buttons));
 });
 window.addEventListener("mousemove", event => {
   if (!input.enabled || (event.target !== canvas && input.held.buttons === 0)) return;
@@ -478,7 +507,7 @@ function showToolbar() {
   toolbar.classList.remove("is-hidden");
   clearTimeout(hideTimer);
   hideTimer = null;
-  if (!document.fullscreenElement) return;
+  if (!document.fullscreenElement || inputRetryTimer !== null) return;
   hideTimer = setTimeout(() => {
     hideTimer = null;
     if (dragging || toolbar.matches(":hover") || toolbar.contains(document.activeElement)) {
@@ -566,6 +595,7 @@ if (typeof ResizeObserver === "function") {
 window.addEventListener("pagehide", () => {
   leaving = true;
   clearTimeout(reconnectTimer);
+  stopInputRetry();
   input.release();
   input.setConnected(false);
   void audio.reset();

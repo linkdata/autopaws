@@ -238,6 +238,11 @@ func (browser *Browser) Shortcut(ctx context.Context, codes []string) error {
 	})
 }
 
+// Prepare checks the input transport and reconciles this connection's held state.
+func (browser *Browser) Prepare(ctx context.Context) error {
+	return browser.run(ctx, func(*action) error { return nil })
+}
+
 // Release sends release reports for this connection's held input.
 //
 // An idle connection leaves hardware unopened. Cleanup uses at most one second

@@ -16,17 +16,18 @@ import (
 	"github.com/linkdata/autopaws/hid"
 )
 
-func (server *Server) configMessage(audio audioConfig, mapping mappingConfig, mcpClients []apiwire.MCPClient) []byte {
+func (server *Server) configMessage(audio audioConfig, mapping mappingConfig, inputError string, mcpClients []apiwire.MCPClient) []byte {
 	// HID validates mapping numbers before publishing a snapshot.
 	data, _ := json.Marshal(struct {
 		Type            string              `json:"type"`
 		Audio           audioConfig         `json:"audio"`
 		Mapping         mappingConfig       `json:"mapping"`
+		InputError      string              `json:"input_error,omitempty"`
 		MouseButtonMode string              `json:"mouse_button_mode"`
 		KVMVersion      string              `json:"kvm_version,omitempty"`
 		MCPClients      []apiwire.MCPClient `json:"mcp_clients,omitempty"`
 	}{
-		Type: "config", Audio: audio, Mapping: mapping, MouseButtonMode: server.mouse.ButtonMode(),
+		Type: "config", Audio: audio, Mapping: mapping, InputError: inputError, MouseButtonMode: server.mouse.ButtonMode(),
 		KVMVersion: server.options.KVMVersion, MCPClients: mcpClients,
 	})
 	return data
@@ -60,7 +61,7 @@ func (server *Server) write(ctx context.Context, conn socket, videoSubscription 
 	var sequence uint64
 	var mappingRevision, mappingGeneration, barrierSequence uint64
 	var mappingReady bool
-	var lastDetail string
+	var lastInputStatus inputStatus
 	var lastMapping string
 	var mcpClients []apiwire.MCPClient
 	var mcpChanged <-chan struct{}
@@ -90,12 +91,12 @@ func (server *Server) write(ctx context.Context, conn socket, videoSubscription 
 		stable.Capture = hid.MappingCapture{} // Ordinary capture sequence advances are not config changes.
 		encoded, _ := json.Marshal(stable)
 		mappingState := string(encoded)
-		var detail string
+		var status inputStatus
 		var statusChanged <-chan struct{}
 		if input != nil {
-			detail, statusChanged = input.statusWatch()
+			status, statusChanged = input.statusWatch()
 		}
-		pointer := pointerConfig(state, video.Generation, barrierSequence, detail)
+		pointer := pointerConfig(state, video.Generation, barrierSequence, status.mappingError)
 		mappingChange := !configured || state.Revision != mappingRevision || video.Generation != mappingGeneration ||
 			pointer.Ready != mappingReady
 		if mappingChange {
@@ -121,14 +122,14 @@ func (server *Server) write(ctx context.Context, conn socket, videoSubscription 
 				audioSubscription = attached.source.Subscribe()
 			}
 		}
-		if !configured || view.config != lastConfig || mappingChange || mappingState != lastMapping || detail != lastDetail || mcpUpdate {
-			if err := server.writeMessage(ctx, conn, websocket.MessageText, server.options.WriteTimeout, server.configMessage(view.config, pointer, mcpClients)); err != nil {
+		if !configured || view.config != lastConfig || mappingChange || mappingState != lastMapping || status != lastInputStatus || mcpUpdate {
+			if err := server.writeMessage(ctx, conn, websocket.MessageText, server.options.WriteTimeout, server.configMessage(view.config, pointer, status.inputError, mcpClients)); err != nil {
 				return err
 			}
 			lastConfig, configured = view.config, true
 			mappingRevision, mappingGeneration = state.Revision, video.Generation
 			mappingReady = pointer.Ready
-			lastDetail = detail
+			lastInputStatus = status
 			lastMapping = mappingState
 			continue // Recheck recovery/config changes after the bounded send.
 		}
