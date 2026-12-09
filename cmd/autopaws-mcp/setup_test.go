@@ -46,8 +46,8 @@ func checkSetupFlow(t *testing.T, options mcpOptions) {
 	t.Helper()
 	session := setupTestSession(t, options)
 	instructions := session.client.InitializeResult().Instructions
-	if !strings.Contains(instructions, "setup") {
-		t.Fatal("missing setup entry instructions")
+	if !strings.Contains(instructions, "setup") || !strings.Contains(instructions, "Do not add manual sleeps between input and observation.") {
+		t.Fatal("missing setup entry or post-input delay instructions")
 	}
 	if options.Vision != nil && (!strings.Contains(instructions, "require condition_met") || !strings.Contains(instructions, "inspect the returned image") || !strings.Contains(instructions, "stop without replaying input")) {
 		t.Error("Vision setup must check the condition and image without replaying input on failure")
@@ -79,7 +79,7 @@ func checkSetupFlow(t *testing.T, options mcpOptions) {
 		if unresolved := marker.FindString(text); unresolved != "" {
 			t.Errorf("%s contains unresolved marker %s", name, unresolved)
 		}
-		if !strings.Contains(text, "Follow steps in order; run calls sequentially.") || (options.Vision != nil && (!strings.Contains(text, "wait_for: require condition_met") || !strings.Contains(text, "stop without replaying input"))) {
+		if !strings.Contains(text, "Run calls sequentially and await each result.") || (options.Vision != nil && (!strings.Contains(text, "wait_for: require condition_met") || !strings.Contains(text, "stop without replaying input"))) {
 			t.Errorf("%s must return its sequential-call and applicable wait-failure rules", name)
 		}
 		hasWait := strings.Contains(text, `"wait_for":`)
@@ -166,40 +166,35 @@ func checkSetupFlow(t *testing.T, options mcpOptions) {
 		}
 		gate := strings.Index(text, "Require visible, focused idle prompt and empty input on capture")
 		if gate < 0 || gate >= check || !strings.Contains(text[gate:check], "stop") || !strings.Contains(text[gate:check], "ask") {
-			t.Errorf("%s must verify a visible, focused idle terminal on capture before typing", name)
+			t.Fatalf("%s must verify a visible, focused idle terminal on capture before typing", name)
 		}
 		launcher := text[:check]
 		if !strings.Contains(launcher, "Wrong launcher text:") || !strings.Contains(launcher, "stop and ask the user to open/focus") {
 			t.Errorf("%s must ask for a visible terminal when launcher typing is wrong", name)
 		}
 		inputs := setupTextInputs(t, text)
-		verified := strings.Index(text, "No other candidates or Enter/commands before verification")
+		verified := strings.Index(text, `set_keyboard_layout({"layout":"NAME"})`)
 		clearCall := `send_key({"key":"0x18","modifiers":["ctrl"]`
 		if name == "setup_windows" {
 			clearCall = `send_key({"key":"home","modifiers":["ctrl"]`
 		}
 		clear := strings.Index(text, clearCall)
 		if clear <= check || verified <= clear || !strings.Contains(text[clear:verified], "Verify empty input") {
-			t.Errorf("%s must clear the one probe with its terminal shortcut and verify empty input before commands", name)
+			t.Fatalf("%s must clear the probe with its terminal shortcut and verify empty input before selecting a layout", name)
 		}
 		if options.Vision == nil && !strings.Contains(text[clear:verified], "capture_screen({})") || options.Vision != nil && !strings.Contains(text[clear:verified], `"wait_for":"The terminal input row is empty."`) {
 			t.Errorf("%s must observe the cleared terminal input", name)
 		}
-		probes := 0
-		for _, input := range inputs {
-			if input.Text == setupKeyboardProbe {
-				probes++
-			}
+		list := strings.Index(text, "list_keyboard_layouts({})")
+		if list <= gate || list >= check || strings.Count(text, "send_key_sequence(") != 1 || strings.Count(text, clearCall) != 1 || strings.Count(text, "set_keyboard_layout(") != 1 {
+			t.Errorf("%s must list layouts, send one probe, clear once, then select the matching layout", name)
 		}
-		if probes != 1 || strings.Count(text, clearCall) != 1 {
-			t.Errorf("%s must type and clear exactly one diagnostic probe", name)
+		match := text[check:clear]
+		if !strings.Contains(text[gate:check], "once without Enter") || !strings.HasPrefix(match, setupKeyboardProbe+"; capture_screen({}).") || strings.Count(match, "capture_screen(") != 1 || strings.Contains(match, "wait_for") {
+			t.Errorf("%s must take one fresh capture after the physical probe without an extra wait or Enter", name)
 		}
-		list, candidate := strings.Index(text, "list_keyboard_layouts({})"), strings.Index(text, `set_keyboard_layout({"layout":"NAME"})`)
-		if list < 0 || candidate <= list || candidate >= check || !strings.Contains(text[list:candidate], "prefer known host layout, otherwise the configured map as a guess") {
-			t.Errorf("%s must choose the known host layout or explicitly treat the current map as a guess", name)
-		}
-		if !strings.Contains(text[check:clear], "Visually compare every character exactly") || !strings.Contains(text[clear:verified], "otherwise stop and ask user for help") || strings.Contains(text, "Ask the user to confirm") {
-			t.Errorf("%s must let an exact visual match continue and ask the user only on failure", name)
+		if !strings.Contains(match, `Match the full input (exclude prompt and cursor) exactly to one listed, error-free map with source "builtin".`) || !strings.Contains(match, "If unmatched, ambiguous or unreadable, stop and ask for the input source. No retries or more input.") || !strings.Contains(match, setupKeyboardSignatures) {
+			t.Errorf("%s must require a unique exact built-in match before sending more input", name)
 		}
 		for _, input := range inputs {
 			if input.isQuery() && input.at <= verified {
