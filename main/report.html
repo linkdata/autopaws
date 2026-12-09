@@ -143,7 +143,7 @@
 				
 				<option value="file43">github.com/linkdata/autopaws/hid/adapter.go (96.2%)</option>
 				
-				<option value="file44">github.com/linkdata/autopaws/hid/browser.go (96.7%)</option>
+				<option value="file44">github.com/linkdata/autopaws/hid/browser.go (95.2%)</option>
 				
 				<option value="file45">github.com/linkdata/autopaws/hid/controller.go (99.4%)</option>
 				
@@ -215,9 +215,9 @@
 				
 				<option value="file79">github.com/linkdata/autopaws/web/audio_linux.go (77.4%)</option>
 				
-				<option value="file80">github.com/linkdata/autopaws/web/input.go (100.0%)</option>
+				<option value="file80">github.com/linkdata/autopaws/web/input.go (96.8%)</option>
 				
-				<option value="file81">github.com/linkdata/autopaws/web/mapping.go (89.2%)</option>
+				<option value="file81">github.com/linkdata/autopaws/web/mapping.go (88.9%)</option>
 				
 				<option value="file82">github.com/linkdata/autopaws/web/protocol.go (100.0%)</option>
 				
@@ -369,9 +369,9 @@ func (capture *Capture) readLoop() error {
         storage := make([]byte, int(config.PeriodFrames)*int(config.Channels)*2)
         recovering := false
         for capture.lifetime.Err() == nil </span>{
-                <span class="cov8" title="56">frames, timestamp, err := capture.read(storage, config)
+                <span class="cov8" title="57">frames, timestamp, err := capture.read(storage, config)
                 if capture.lifetime.Err() != nil </span>{
-                        <span class="cov5" title="12">return nil
+                        <span class="cov5" title="13">return nil
 </span>                }
                 <span class="cov7" title="44">switch </span>{
                 case err == nil:
@@ -402,21 +402,21 @@ func (capture *Capture) readLoop() error {
                         <span class="cov5" title="10">return err</span>
                 }
         }
-        <span class="cov2" title="2">return nil</span>
+        <span class="cov1" title="1">return nil</span>
 }
 
 func (capture *Capture) read(storage []byte, config Config) (uint32, int64, error) {
-        <span class="cov8" title="57">capture.kernelMu.Lock()
+        <span class="cov8" title="58">capture.kernelMu.Lock()
         stopped := capture.lifetime.Err() != nil
         capture.kernelMu.Unlock()
         if stopped </span>{
                 <span class="cov1" title="1">return 0, 0, ErrClosed
 </span>        }
-        <span class="cov8" title="56">transfer := transfer{Buffer: unsafe.Pointer(&amp;storage[0]), Frames: uint64(config.PeriodFrames)}
+        <span class="cov8" title="57">transfer := transfer{Buffer: unsafe.Pointer(&amp;storage[0]), Frames: uint64(config.PeriodFrames)}
         err := capture.ops.ioctl(capture.fd, ioctlRead, unsafe.Pointer(&amp;transfer))
         runtime.KeepAlive(storage)
         if err != nil </span>{
-                <span class="cov7" title="31">return 0, 0, err
+                <span class="cov7" title="32">return 0, 0, err
 </span>        }
         <span class="cov6" title="25">if transfer.Result &lt;= 0 || uint64(transfer.Result) &gt; uint64(config.PeriodFrames) </span>{
                 <span class="cov3" title="3">return 0, 0, ErrSamples
@@ -573,7 +573,7 @@ func (subscription *Subscription) pop() Block {
 // it BEFORE TryNext, then wait only if no block/error is ready, to avoid missing
 // a concurrent publication. The signal carries no PCM and adds no sample queue.
 func (subscription *Subscription) Ready() &lt;-chan struct{} {
-        <span class="cov8" title="71">subscription.capture.mu.Lock()
+        <span class="cov8" title="66">subscription.capture.mu.Lock()
         defer subscription.capture.mu.Unlock()
         return subscription.notify
 </span>}
@@ -583,11 +583,11 @@ func (subscription *Subscription) Ready() &lt;-chan struct{} {
 // It discards blocks whose estimated end-of-capture time is older than
 // [ServerQueueBudget]. The queue also holds at most that duration of sample frames.
 func (subscription *Subscription) TryNext() (Block, bool, error) {
-        <span class="cov8" title="72">now, err := subscription.capture.ops.now()
+        <span class="cov8" title="67">now, err := subscription.capture.ops.now()
         if err != nil </span>{
                 <span class="cov1" title="1">return Block{}, false, fmt.Errorf("alsa queue monotonic clock: %w", err)
 </span>        }
-        <span class="cov8" title="71">subscription.capture.mu.Lock()
+        <span class="cov8" title="66">subscription.capture.mu.Lock()
         defer subscription.capture.mu.Unlock()
         for len(subscription.queue) != 0 </span>{
                 <span class="cov7" title="30">first := subscription.queue[0]
@@ -598,7 +598,7 @@ func (subscription *Subscription) TryNext() (Block, bool, error) {
                 }
                 <span class="cov7" title="27">return subscription.pop(), true, nil</span>
         }
-        <span class="cov7" title="44">return Block{}, false, subscription.err</span>
+        <span class="cov7" title="39">return Block{}, false, subscription.err</span>
 }
 
 // Next discards blocks whose end-of-capture time is older than the server's
@@ -607,18 +607,18 @@ func (subscription *Subscription) TryNext() (Block, bool, error) {
 // stalls after Next must recheck freshness rather than replay an old block.
 func (subscription *Subscription) Next(ctx context.Context) (Block, error) {
         <span class="cov8" title="52">for </span>{
-                <span class="cov8" title="70">if err := ctx.Err(); err != nil </span>{
+                <span class="cov8" title="65">if err := ctx.Err(); err != nil </span>{
                         <span class="cov1" title="1">return Block{}, err
 </span>                }
-                <span class="cov8" title="69">notify := subscription.Ready()
+                <span class="cov8" title="64">notify := subscription.Ready()
                 block, ok, err := subscription.TryNext()
                 if err != nil || ok </span>{
                         <span class="cov8" title="50">return block, err
 </span>                }
-                <span class="cov6" title="19">select </span>{
+                <span class="cov5" title="14">select </span>{
                 case &lt;-ctx.Done():
                         <span class="cov1" title="1">return Block{}, ctx.Err()</span>
-                case &lt;-notify:<span class="cov6" title="18"></span>
+                case &lt;-notify:<span class="cov5" title="13"></span>
                 }
         }
 }
@@ -1211,9 +1211,9 @@ import (
 )
 
 func classifyError(err error) (apiwire.Code, string) {
-        <span class="cov10" title="277">var code apiwire.Code
+        <span class="cov10" title="224">var code apiwire.Code
         switch </span>{
-        case errors.As(err, &amp;code):<span class="cov9" title="208"></span>
+        case errors.As(err, &amp;code):<span class="cov9" title="155"></span>
         case errors.Is(err, context.Canceled):
                 <span class="cov4" title="9">code = apiwire.ErrCanceled</span>
         case errors.Is(err, context.DeadlineExceeded):
@@ -1237,7 +1237,7 @@ func classifyError(err error) (apiwire.Code, string) {
                 errors.Is(err, hid.ErrDelay), errors.Is(err, hid.ErrSequence),
                 errors.Is(err, hid.ErrCoordinates), errors.Is(err, hid.ErrMovement),
                 errors.Is(err, hid.ErrButton), errors.Is(err, hid.ErrButtonMode), errors.Is(err, capture.ErrOptions):
-                <span class="cov5" title="21">code = apiwire.ErrInvalidParams</span>
+                <span class="cov6" title="21">code = apiwire.ErrInvalidParams</span>
         case errors.Is(err, hid.ErrMapping):
                 <span class="cov1" title="1">code = apiwire.ErrInvalidParams</span>
         case errors.Is(err, serial.ErrBusy):
@@ -1245,11 +1245,11 @@ func classifyError(err error) (apiwire.Code, string) {
         default:
                 <span class="cov5" title="20">code = apiwire.ErrUnavailable</span>
         }
-        <span class="cov10" title="277">detail := err.Error()
+        <span class="cov10" title="224">detail := err.Error()
         if detail == code.Error() </span>{
                 <span class="cov7" title="58">detail = ""
 </span>        }
-        <span class="cov10" title="277">return code, detail</span>
+        <span class="cov10" title="224">return code, detail</span>
 }
 </pre>
 		
@@ -1425,7 +1425,7 @@ func (server *Server) methods() map[string]handler {
 }
 
 func params(data json.RawMessage, output any) error {
-        <span class="cov8" title="948">return decodeObject(data, output, apiwire.ErrInvalidParams)
+        <span class="cov8" title="972">return decodeObject(data, output, apiwire.ErrInvalidParams)
 </span>}
 
 func required(name string) error {
@@ -1451,25 +1451,25 @@ func (server *Server) ping(_ context.Context, data json.RawMessage) (any, error)
 }
 
 func (server *Server) setKeyboardLayout(ctx context.Context, data json.RawMessage) (any, error) {
-        <span class="cov7" title="514">var request struct {
+        <span class="cov7" title="538">var request struct {
                 Layout *string `json:"layout"`
 </span>        }
-        <span class="cov7" title="514">if err := params(data, &amp;request); err != nil </span>{
+        <span class="cov7" title="538">if err := params(data, &amp;request); err != nil </span>{
                 <span class="cov2" title="3">return nil, err
 </span>        }
-        <span class="cov7" title="511">if request.Layout == nil </span>{
+        <span class="cov7" title="535">if request.Layout == nil </span>{
                 <span class="cov1" title="2">return nil, required("layout")
 </span>        }
-        <span class="cov7" title="509">layout, err := hid.LoadLayout(*request.Layout, server.options.LayoutsDir)
+        <span class="cov7" title="533">layout, err := hid.LoadLayout(*request.Layout, server.options.LayoutsDir)
         if err != nil </span>{
                 <span class="cov3" title="8">return nil, err
 </span>        }
-        <span class="cov7" title="501">server.mu.Lock()
+        <span class="cov7" title="525">server.mu.Lock()
         defer server.mu.Unlock()
         if err := ctx.Err(); err != nil </span>{
                 <span class="cov1" title="1">return nil, err
 </span>        }
-        <span class="cov7" title="500">server.keyboard.SetLayout(layout)
+        <span class="cov7" title="524">server.keyboard.SetLayout(layout)
         server.layoutName = *request.Layout
         return map[string]string{"keyboard_layout": *request.Layout}, nil</span>
 }
@@ -1844,7 +1844,7 @@ func (server *Server) Serve(ctx context.Context, listener net.Listener) error {
 </span>        }()
         <span class="cov5" title="59">var retryDelay time.Duration
         for </span>{
-                <span class="cov8" title="1020">conn, err := listener.Accept()
+                <span class="cov8" title="1044">conn, err := listener.Accept()
                 if err != nil </span>{
                         <span class="cov5" title="69">if runCtx.Err() != nil </span>{
                                 <span class="cov5" title="56">return nil
@@ -1865,34 +1865,34 @@ func (server *Server) Serve(ctx context.Context, listener net.Listener) error {
                         }
                         <span class="cov1" title="1">return err</span>
                 }
-                <span class="cov8" title="951">retryDelay = 0
+                <span class="cov8" title="975">retryDelay = 0
                 server.mu.Lock()
                 if runCtx.Err() != nil </span>{
                         <span class="cov1" title="1">server.mu.Unlock()
                         _ = conn.Close()
                         return nil
 </span>                }
-                <span class="cov8" title="950">var displaced net.Conn
+                <span class="cov8" title="974">var displaced net.Conn
                 if len(server.pending) == maxPending </span>{
                         <span class="cov1" title="2">displaced = server.pending[0]
                         server.pending = slices.Delete(server.pending, 0, 1)
 </span>                }
-                <span class="cov8" title="950">server.pending = append(server.pending, conn)
+                <span class="cov8" title="974">server.pending = append(server.pending, conn)
                 server.conns[conn] = struct{}{}
                 server.workers.Add(1)
                 server.mu.Unlock()
                 if displaced != nil </span>{
                         <span class="cov1" title="2">_ = displaced.Close()
 </span>                }
-                <span class="cov8" title="950">go func() </span>{
-                        <span class="cov8" title="950">defer server.workers.Done()
+                <span class="cov8" title="974">go func() </span>{
+                        <span class="cov8" title="974">defer server.workers.Done()
                         defer func() </span>{
-                                <span class="cov8" title="950">server.mu.Lock()
+                                <span class="cov8" title="974">server.mu.Lock()
                                 delete(server.conns, conn)
-                                server.pending = slices.DeleteFunc(server.pending, func(pending net.Conn) bool </span>{ <span class="cov10" title="4631">return pending == conn }</span>)
-                                <span class="cov8" title="950">server.mu.Unlock()</span>
+                                server.pending = slices.DeleteFunc(server.pending, func(pending net.Conn) bool </span>{ <span class="cov10" title="4616">return pending == conn }</span>)
+                                <span class="cov8" title="974">server.mu.Unlock()</span>
                         }()
-                        <span class="cov8" title="950">server.handleConn(runCtx, conn)</span>
+                        <span class="cov8" title="974">server.handleConn(runCtx, conn)</span>
                 }()
         }
 }
@@ -1902,11 +1902,11 @@ func (server *Server) stopNetwork(listener net.Listener) {
         server.mu.Lock()
         conns := make([]net.Conn, 0, len(server.conns))
         for conn := range server.conns </span>{
-                <span class="cov5" title="60">conns = append(conns, conn)
+                <span class="cov6" title="117">conns = append(conns, conn)
 </span>        }
         <span class="cov5" title="59">server.mu.Unlock()
         for _, conn := range conns </span>{
-                <span class="cov5" title="60">_ = conn.Close()
+                <span class="cov6" title="117">_ = conn.Close()
 </span>        }
 }
 
@@ -1920,122 +1920,122 @@ func (server *Server) Wait() {
 </span>}
 
 func (server *Server) handleConn(ctx context.Context, conn net.Conn) {
-        <span class="cov8" title="962">var monitorDone chan struct{}
+        <span class="cov8" title="986">var monitorDone chan struct{}
         defer func() </span>{
-                <span class="cov8" title="962">_ = conn.Close()
+                <span class="cov8" title="986">_ = conn.Close()
                 if monitorDone != nil </span>{
-                        <span class="cov8" title="813">&lt;-monitorDone
+                        <span class="cov8" title="837">&lt;-monitorDone
 </span>                }
         }()
-        <span class="cov8" title="962">if err := conn.SetDeadline(time.Now().Add(requestTimeout)); err != nil </span>{
+        <span class="cov8" title="986">if err := conn.SetDeadline(time.Now().Add(requestTimeout)); err != nil </span>{
                 <span class="cov0" title="0">return
 </span>        }
-        <span class="cov8" title="962">reader := bufio.NewReader(conn)
+        <span class="cov8" title="986">reader := bufio.NewReader(conn)
         line, err := apiwire.ReadLine(reader, apiwire.MaxRequestLine)
         if err != nil </span>{
                 <span class="cov6" title="134">if errors.Is(err, io.EOF) || ctx.Err() != nil </span>{
-                        <span class="cov5" title="50">return
+                        <span class="cov5" title="103">return
 </span>                }
-                <span class="cov5" title="84">code := apiwire.ErrInvalidRequest
+                <span class="cov4" title="31">code := apiwire.ErrInvalidRequest
                 if errors.Is(err, apiwire.ErrLineTooLarge) </span>{
                         <span class="cov1" title="1">code = apiwire.ErrRequestTooLarge
 </span>                }
-                <span class="cov5" title="84">_ = server.respond(conn, nil, "", nil, fmt.Errorf("%w: %v", code, err))
+                <span class="cov4" title="31">_ = server.respond(conn, nil, "", nil, fmt.Errorf("%w: %v", code, err))
                 return</span>
         }
-        <span class="cov8" title="828">var request apiwire.Request
+        <span class="cov8" title="852">var request apiwire.Request
         if err := decodeObject(line, &amp;request, apiwire.ErrInvalidRequest); err != nil </span>{
                 <span class="cov2" title="6">_ = server.respond(conn, nil, "", nil, err)
                 return
 </span>        }
-        <span class="cov8" title="822">if !token.Match(server.options.Token, request.Token) </span>{
+        <span class="cov8" title="846">if !token.Match(server.options.Token, request.Token) </span>{
                 <span class="cov2" title="6">_ = server.respond(conn, request.ID, "", nil, apiwire.ErrUnauthorized)
                 return
 </span>        }
-        <span class="cov8" title="816">server.mu.Lock()
+        <span class="cov8" title="840">server.mu.Lock()
         index := slices.Index(server.pending, conn)
         if index &gt;= 0 </span>{
-                <span class="cov8" title="816">server.pending = slices.Delete(server.pending, index, index+1)
+                <span class="cov8" title="840">server.pending = slices.Delete(server.pending, index, index+1)
 </span>        }
-        <span class="cov8" title="816">server.mu.Unlock()
+        <span class="cov8" title="840">server.mu.Unlock()
         if index &lt; 0 </span>{
                 <span class="cov0" title="0">return // A newer connection displaced this one before authentication.
 </span>        }
-        <span class="cov8" title="816">if err := conn.SetDeadline(time.Time{}); err != nil </span>{
+        <span class="cov8" title="840">if err := conn.SetDeadline(time.Time{}); err != nil </span>{
                 <span class="cov0" title="0">return
 </span>        }
-        <span class="cov8" title="816">if request.Method == "" </span>{
+        <span class="cov8" title="840">if request.Method == "" </span>{
                 <span class="cov1" title="2">_ = server.respond(conn, request.ID, "", nil, fmt.Errorf("%w: method is required", apiwire.ErrInvalidRequest))
                 return
 </span>        }
-        <span class="cov8" title="814">if len(request.Params) == 0 </span>{
+        <span class="cov8" title="838">if len(request.Params) == 0 </span>{
                 <span class="cov4" title="18">request.Params = json.RawMessage("{}")
 </span>        }
-        <span class="cov8" title="814">if reader.Buffered() != 0 </span>{
+        <span class="cov8" title="838">if reader.Buffered() != 0 </span>{
                 <span class="cov1" title="1">_ = server.respond(conn, request.ID, request.Method, nil, fmt.Errorf("%w: extra input after request line", apiwire.ErrInvalidRequest))
                 return
 </span>        }
-        <span class="cov8" title="813">requestCtx, cancel := context.WithCancel(ctx)
+        <span class="cov8" title="837">requestCtx, cancel := context.WithCancel(ctx)
         defer cancel()
         monitorDone = make(chan struct{})
         monitorReason := make(chan bool, 1)
         go func() </span>{
-                <span class="cov8" title="813">defer close(monitorDone)
+                <span class="cov8" title="837">defer close(monitorDone)
                 _, err := reader.ReadByte()
                 monitorReason &lt;- err == nil
                 cancel()
 </span>        }()
-        <span class="cov8" title="813">var result any
+        <span class="cov8" title="837">var result any
         if request.Method == "register_mcp" </span>{
                 <span class="cov3" title="9">err = server.registerMCP(requestCtx, request.Params, conn.RemoteAddr().String())
-</span>        } else <span class="cov8" title="804">if method, found := server.handlers[request.Method]; found </span>{
-                <span class="cov8" title="801">result, err = method(requestCtx, request.Params)
+</span>        } else <span class="cov8" title="828">if method, found := server.handlers[request.Method]; found </span>{
+                <span class="cov8" title="825">result, err = method(requestCtx, request.Params)
 </span>        } else {
                 <span class="cov2" title="3">err = fmt.Errorf("%w: %s", apiwire.ErrUnknownMethod, request.Method)
 </span>        }
-        <span class="cov8" title="813">if err == nil </span>{
-                <span class="cov8" title="720">err = requestCtx.Err()
+        <span class="cov8" title="837">if err == nil </span>{
+                <span class="cov8" title="744">err = requestCtx.Err()
 </span>        }
-        <span class="cov8" title="813">select </span>{
+        <span class="cov8" title="837">select </span>{
         case extraInput := &lt;-monitorReason:
                 <span class="cov3" title="8">if extraInput </span>{
                         <span class="cov1" title="1">err = fmt.Errorf("%w: extra input after request line (action error: %v)", apiwire.ErrInvalidRequest, err)
 </span>                }
-        default:<span class="cov8" title="805"></span>
+        default:<span class="cov8" title="829"></span>
         }
-        <span class="cov8" title="813">_ = server.respond(conn, request.ID, request.Method, result, err)</span>
+        <span class="cov8" title="837">_ = server.respond(conn, request.ID, request.Method, result, err)</span>
 }
 
 func (server *Server) respond(writer io.Writer, id json.RawMessage, method string, result any, err error) error {
-        <span class="cov8" title="915">response := apiwire.Response{ID: id, OK: err == nil}
+        <span class="cov8" title="886">response := apiwire.Response{ID: id, OK: err == nil}
         if err == nil </span>{
-                <span class="cov8" title="721">response.Result, err = json.Marshal(result)
+                <span class="cov8" title="745">response.Result, err = json.Marshal(result)
                 response.OK = err == nil
 </span>        }
-        <span class="cov8" title="915">if err != nil </span>{
-                <span class="cov6" title="195">response.Error, response.Detail = classifyError(err)
+        <span class="cov8" title="886">if err != nil </span>{
+                <span class="cov6" title="142">response.Error, response.Detail = classifyError(err)
 </span>        }
-        <span class="cov8" title="915">if server.options.Logger != nil </span>{
+        <span class="cov8" title="886">if server.options.Logger != nil </span>{
                 <span class="cov3" title="10">server.options.Logger.Debug("API request", "method", method, "outcome", string(response.Error))
 </span>        }
-        <span class="cov8" title="915">return json.NewEncoder(writer).Encode(response)</span>
+        <span class="cov8" title="886">return json.NewEncoder(writer).Encode(response)</span>
 }
 
 func decodeObject(data []byte, output any, code apiwire.Code) error {
-        <span class="cov8" title="1776">trimmed := bytes.TrimSpace(data)
+        <span class="cov9" title="1824">trimmed := bytes.TrimSpace(data)
         if len(trimmed) == 0 || trimmed[0] != '{' </span>{
                 <span class="cov4" title="25">return fmt.Errorf("%w: expected an object", code)
 </span>        }
-        <span class="cov8" title="1751">decoder := json.NewDecoder(bytes.NewReader(trimmed))
+        <span class="cov8" title="1799">decoder := json.NewDecoder(bytes.NewReader(trimmed))
         decoder.DisallowUnknownFields()
         if err := decoder.Decode(output); err != nil </span>{
                 <span class="cov5" title="53">return fmt.Errorf("%w: %v", code, err)
 </span>        }
-        <span class="cov8" title="1698">var extra any
+        <span class="cov8" title="1746">var extra any
         if err := decoder.Decode(&amp;extra); err != io.EOF </span>{
                 <span class="cov1" title="1">return fmt.Errorf("%w: expected one JSON object", code)
 </span>        }
-        <span class="cov8" title="1697">return nil</span>
+        <span class="cov8" title="1745">return nil</span>
 }
 </pre>
 		
@@ -3122,7 +3122,7 @@ func (manager *Manager) notifyLocked() {
 </span>}
 
 func (manager *Manager) interestsLocked() bool {
-        <span class="cov9" title="135">return len(manager.subscribers) != 0 || len(manager.pending) != 0
+        <span class="cov9" title="134">return len(manager.subscribers) != 0 || len(manager.pending) != 0
 </span>}
 
 func (manager *Manager) startLocked() {
@@ -3141,16 +3141,16 @@ func (manager *Manager) startLocked() {
 
 func (manager *Manager) idleLocked() {
         <span class="cov8" title="71">if manager.closed || manager.run == nil || manager.interestsLocked() </span>{
-                <span class="cov7" title="43">return
+                <span class="cov7" title="44">return
 </span>        }
-        <span class="cov6" title="28">if manager.run.failed &amp;&amp; manager.recoveryDelay &gt; 0 </span>{
+        <span class="cov6" title="27">if manager.run.failed &amp;&amp; manager.recoveryDelay &gt; 0 </span>{
                 <span class="cov1" title="1">manager.run.cancel()
                 return
 </span>        }
-        <span class="cov6" title="27">if manager.idle != nil </span>{
+        <span class="cov6" title="26">if manager.idle != nil </span>{
                 <span class="cov5" title="10">return
 </span>        }
-        <span class="cov6" title="17">run := manager.run
+        <span class="cov5" title="16">run := manager.run
         var timer *time.Timer
         timer = time.AfterFunc(manager.options.IdleTimeout, func() </span>{
                 <span class="cov4" title="9">manager.mu.Lock()
@@ -3162,7 +3162,7 @@ func (manager *Manager) idleLocked() {
 </span>                        }
                 }
         })
-        <span class="cov6" title="17">manager.idle = timer</span>
+        <span class="cov5" title="16">manager.idle = timer</span>
 }
 
 func (manager *Manager) failPendingLocked(err error) {
@@ -3371,7 +3371,7 @@ func (manager *Manager) Close() error {
                 <span class="cov7" title="38">manager.mu.Lock()
                 manager.closed = true
                 if manager.idle != nil </span>{
-                        <span class="cov4" title="7">manager.idle.Stop()
+                        <span class="cov4" title="6">manager.idle.Stop()
                         manager.idle = nil
 </span>                }
                 <span class="cov7" title="38">manager.failPendingLocked(ErrClosed)
@@ -3771,7 +3771,7 @@ func serveRuntime(ctx context.Context, cfg config.Config, output io.Writer) erro
 // serveWith owns the shared input service. Listener shutdown must not wait for
 // handlers before Close begins: active input cleanup shares its shutdown budget.
 func serveWith(ctx context.Context, cfg config.Config, output io.Writer, factories runtimeFactories) error {
-        <span class="cov8" title="58">if ctx.Err() != nil </span>{
+        <span class="cov9" title="58">if ctx.Err() != nil </span>{
                 <span class="cov3" title="4">return nil
 </span>        }
         <span class="cov8" title="54">if cfg.API == "" &amp;&amp; cfg.Web == "" </span>{
@@ -3927,7 +3927,7 @@ func serveWith(ctx context.Context, cfg config.Config, output io.Writer, factori
                 if err != nil </span>{
                         <span class="cov3" title="4">return errors.Join(fmt.Errorf("listen API: %w", err), shutdown())
 </span>                }
-                <span class="cov7" title="35">bound = append(bound, apiListener)</span>
+                <span class="cov8" title="35">bound = append(bound, apiListener)</span>
         }
         <span class="cov8" title="40">if cfg.Web != "" </span>{
                 <span class="cov6" title="18">webListener, err = factories.listen(runtimeCtx, "tcp", cfg.Web)
@@ -3986,17 +3986,17 @@ func viewerURL(address net.Addr) string {
 
 // Watch metadata without subscribing: idle daemons must not open capture hardware.
 func watchMouseMapping(ctx context.Context, mouse *hid.Mouse, video *capture.Manager, logger *slog.Logger) {
-        <span class="cov7" title="35">for </span>{
-                <span class="cov10" title="99">info, captureChanged := video.Watch()
+        <span class="cov8" title="35">for </span>{
+                <span class="cov10" title="95">info, captureChanged := video.Watch()
                 mapping, mappingChanged := mouse.WatchMapping()
                 var retry &lt;-chan time.Time
                 if info.Generation &gt; mapping.Capture.Generation </span>{
-                        <span class="cov8" title="37">observe, stop := context.WithTimeout(ctx, time.Second)
+                        <span class="cov8" title="36">observe, stop := context.WithTimeout(ctx, time.Second)
                         err := mouse.SetMappingCapture(observe, hid.MappingCapture{Device: info.Device, Generation: info.Generation})
                         stop()
                         if err != nil </span>{
-                                <span class="cov4" title="7">if ctx.Err() != nil </span>{
-                                        <span class="cov4" title="6">return
+                                <span class="cov4" title="6">if ctx.Err() != nil </span>{
+                                        <span class="cov4" title="5">return
 </span>                                }
                                 <span class="cov1" title="1">logger.Warn("mouse capture mapping update failed", "error", err)
 </span>                                // The failed transition notified its own revision. Wait on the new
@@ -4007,11 +4007,11 @@ func watchMouseMapping(ctx context.Context, mouse *hid.Mouse, video *capture.Man
                                 <span class="cov7" title="30">continue</span>
                         }
                 }
-                <span class="cov9" title="63">select </span>{
+                <span class="cov9" title="60">select </span>{
                 case &lt;-ctx.Done():
-                        <span class="cov7" title="29">return</span>
-                case &lt;-captureChanged:<span class="cov6" title="20"></span>
-                case &lt;-mappingChanged:<span class="cov6" title="14"></span>
+                        <span class="cov7" title="30">return</span>
+                case &lt;-captureChanged:<span class="cov6" title="19"></span>
+                case &lt;-mappingChanged:<span class="cov5" title="11"></span>
                 case &lt;-retry:<span class="cov0" title="0"></span>
                 }
         }
@@ -4560,9 +4560,9 @@ func (state *screenState) commit(ctx context.Context, epoch uint64, dimensions s
                 <span class="cov1" title="1">return err
 </span>        }
         <span class="cov9" title="877">if state.epoch != epoch </span>{
-                <span class="cov5" title="25">return errors.New("capture configuration changed during capture; capture_screen again")
+                <span class="cov6" title="92">return errors.New("capture configuration changed during capture; capture_screen again")
 </span>        }
-        <span class="cov9" title="852">state.dimensions = dimensions
+        <span class="cov9" title="785">state.dimensions = dimensions
         return nil</span>
 }
 
@@ -4570,9 +4570,9 @@ func (state *screenState) snapshot() (screenDimensions, error) {
         <span class="cov10" title="933">state.mu.Lock()
         defer state.mu.Unlock()
         if state.dimensions.width == 0 </span>{
-                <span class="cov6" title="69">return screenDimensions{}, errors.New("capture_screen must succeed before absolute mouse input")
+                <span class="cov8" title="238">return screenDimensions{}, errors.New("capture_screen must succeed before absolute mouse input")
 </span>        }
-        <span class="cov9" title="864">return state.dimensions, nil</span>
+        <span class="cov9" title="695">return state.dimensions, nil</span>
 }
 
 // Pixel mapping uses a full 128-bit product, so large int dimensions cannot
@@ -6287,23 +6287,23 @@ type Browser struct {
 //
 // It panics if mouse uses a different controller.
 func NewBrowser(controller *Controller, mouse *Mouse) *Browser {
-        <span class="cov8" title="135">if controller == nil || mouse == nil || mouse.controller != controller </span>{
+        <span class="cov8" title="136">if controller == nil || mouse == nil || mouse.controller != controller </span>{
                 <span class="cov2" title="3">panic("hid: browser requires one shared controller and mouse")</span>
         }
-        <span class="cov8" title="132">return &amp;Browser{controller: controller, mouse: mouse}</span>
+        <span class="cov8" title="133">return &amp;Browser{controller: controller, mouse: mouse}</span>
 }
 
 func (browser *Browser) clear() {
-        <span class="cov9" title="277">browser.modifier, browser.keys, browser.buttons = 0, nil, 0
+        <span class="cov9" title="280">browser.modifier, browser.keys, browser.buttons = 0, nil, 0
 </span>}
 
 func (browser *Browser) reconcile() {
-        <span class="cov10" title="292">if !browser.prepared || browser.generation != browser.controller.generation </span>{
-                <span class="cov8" title="134">browser.clear()
+        <span class="cov10" title="293">if !browser.prepared || browser.generation != browser.controller.generation </span>{
+                <span class="cov8" title="135">browser.clear()
 </span>        }
-        <span class="cov10" title="292">browser.prepared, browser.generation = true, browser.controller.generation
+        <span class="cov10" title="293">browser.prepared, browser.generation = true, browser.controller.generation
         if revision := browser.mouse.Mapping().Revision; revision != browser.mappingRevision </span>{
-                <span class="cov8" title="132">browser.clear()
+                <span class="cov8" title="133">browser.clear()
                 browser.mappingRevision = revision
 </span>        }
 }
@@ -6367,24 +6367,24 @@ func (browser *Browser) Key(ctx context.Context, code string, down bool) error {
 }
 
 func normalizedPoint(x, y int) (Point, error) {
-        <span class="cov9" title="267">if x &lt; 0 || x &gt; 4095 || y &lt; 0 || y &gt; 4095 </span>{
+        <span class="cov9" title="269">if x &lt; 0 || x &gt; 4095 || y &lt; 0 || y &gt; 4095 </span>{
                 <span class="cov3" title="6">return Point{}, fmt.Errorf("%w: normalized (%d,%d)", ErrCoordinates, x, y)
 </span>        }
-        <span class="cov9" title="261">return Point{X: x, Y: y}, nil</span>
+        <span class="cov9" title="263">return Point{X: x, Y: y}, nil</span>
 }
 
 // Move applies the mouse mapping to coordinates in 0..4095, preserving held buttons.
 func (browser *Browser) Move(ctx context.Context, x, y int) error {
         // Mapping normalized coordinates directly avoids rounding through target pixels.
-        <span class="cov4" title="12">point, err := normalizedPoint(x, y)
+        <span class="cov5" title="13">point, err := normalizedPoint(x, y)
         if err != nil </span>{
                 <span class="cov2" title="3">return browser.mappingFailure(ctx, err)
 </span>        }
-        <span class="cov4" title="9">points, revision, err := browser.mouse.prepareMapping(ctx, false, point)
+        <span class="cov4" title="10">points, revision, err := browser.mouse.prepareMapping(ctx, false, point)
         if err != nil </span>{
                 <span class="cov0" title="0">return browser.mappingFailure(ctx, err)
 </span>        }
-        <span class="cov4" title="9">return browser.runMapped(ctx, revision, func(current *action) error </span>{ <span class="cov4" title="9">return browser.mouse.moveAbs(current, points[0]) }</span>)
+        <span class="cov4" title="10">return browser.runMapped(ctx, revision, func(current *action) error </span>{ <span class="cov4" title="10">return browser.mouse.moveAbs(current, points[0]) }</span>)
 }
 
 // Buttons applies the complete left/right/middle mask at normalized coordinates.
@@ -6431,15 +6431,15 @@ func (browser *Browser) mappingFailure(ctx context.Context, err error) error {
 }
 
 func (browser *Browser) runMapped(ctx context.Context, revision uint64, execute func(*action) error) error {
-        <span class="cov5" title="22">var admitted *action
+        <span class="cov5" title="23">var admitted *action
         err := browser.mouse.runMappedMask(ctx, revision, releaseBoth, func(current *action) error </span>{
-                <span class="cov5" title="22">admitted = current
+                <span class="cov5" title="23">admitted = current
                 browser.reconcile()
                 return execute(current)
 </span>        })
-        <span class="cov5" title="22">if err != nil </span>{
-                <span class="cov2" title="2">if admitted != nil &amp;&amp; admitted.dirty </span>{
-                        <span class="cov2" title="2">browser.clear()
+        <span class="cov5" title="23">if err != nil </span>{
+                <span class="cov2" title="3">if admitted != nil &amp;&amp; admitted.dirty </span>{
+                        <span class="cov2" title="3">browser.clear()
                         return err
 </span>                }
                 <span class="cov0" title="0">return browser.mappingFailure(ctx, err)</span>
@@ -6495,6 +6495,11 @@ func (browser *Browser) Shortcut(ctx context.Context, codes []string) error {
         })
 }
 
+// Prepare checks the input transport and reconciles this connection's held state.
+func (browser *Browser) Prepare(ctx context.Context) error {
+        <span class="cov0" title="0">return browser.run(ctx, func(*action) error </span>{ <span class="cov0" title="0">return nil }</span>)
+}
+
 // Release sends release reports for this connection's held input.
 //
 // An idle connection leaves hardware unopened. Cleanup uses at most one second
@@ -6545,6 +6550,17 @@ type Transport interface {
 // ErrClosed means the controller no longer admits input actions.
 var ErrClosed = errors.New("HID controller closed")
 
+// ErrTransport marks failures preparing or writing to the input transport.
+var ErrTransport = errors.New("HID transport failed")
+
+type transportError struct{ error }
+
+func (err transportError) Is(target error) bool {
+        <span class="cov6" title="53">return target == ErrTransport &amp;&amp; !errors.Is(err.error, context.Canceled)
+</span>}
+
+func (err transportError) Unwrap() error { <span class="cov6" title="53">return err.error }</span>
+
 // Controller serializes complete keyboard and mouse actions on one transport.
 //
 // It supports one operator; it does not merge independently held input.
@@ -6574,10 +6590,10 @@ type Controller struct {
 //
 // [Controller.Close] owns the transport's final close.
 func NewController(transport Transport) *Controller {
-        <span class="cov8" title="330">if transport == nil </span>{
+        <span class="cov8" title="331">if transport == nil </span>{
                 <span class="cov1" title="1">panic("hid: nil transport")</span>
         }
-        <span class="cov8" title="329">lifetime, stop := context.WithCancel(context.Background())
+        <span class="cov8" title="330">lifetime, stop := context.WithCancel(context.Background())
         return &amp;Controller{transport: transport, gate: make(chan struct{}, 1), lifetime: lifetime, stop: stop}</span>
 }
 
@@ -6596,89 +6612,89 @@ const (
 )
 
 func (controller *Controller) isClosing() bool {
-        <span class="cov9" title="754">controller.mu.Lock()
+        <span class="cov9" title="753">controller.mu.Lock()
         defer controller.mu.Unlock()
         return controller.closing
 </span>}
 
 func (controller *Controller) acquire(ctx context.Context) error {
-        <span class="cov9" title="990">if err := ctx.Err(); err != nil </span>{
-                <span class="cov7" title="116">return err
+        <span class="cov9" title="991">if err := ctx.Err(); err != nil </span>{
+                <span class="cov7" title="115">return err
 </span>        }
-        <span class="cov9" title="874">select </span>{
+        <span class="cov9" title="876">select </span>{
         case &lt;-ctx.Done():
-                <span class="cov6" title="75">return ctx.Err()</span>
+                <span class="cov6" title="73">return ctx.Err()</span>
         case &lt;-controller.lifetime.Done():
-                <span class="cov5" title="32">return ErrClosed</span>
+                <span class="cov5" title="36">return ErrClosed</span>
         case controller.gate &lt;- struct{}{}:<span class="cov9" title="767"></span>
         }
         <span class="cov9" title="767">if err := ctx.Err(); err != nil </span>{
-                <span class="cov6" title="58">&lt;-controller.gate
+                <span class="cov6" title="60">&lt;-controller.gate
                 return err
 </span>        }
-        <span class="cov9" title="709">if controller.isClosing() </span>{
-                <span class="cov5" title="32">&lt;-controller.gate
+        <span class="cov9" title="707">if controller.isClosing() </span>{
+                <span class="cov5" title="28">&lt;-controller.gate
                 return ErrClosed
 </span>        }
-        <span class="cov9" title="677">return nil</span>
+        <span class="cov9" title="679">return nil</span>
 }
 
 func (controller *Controller) run(ctx context.Context, release releaseMask, execute func(*action) error) error {
         <span class="cov9" title="949">if err := controller.acquire(ctx); err != nil </span>{
-                <span class="cov8" title="311">return err
+                <span class="cov8" title="310">return err
 </span>        }
-        <span class="cov9" title="638">defer func() </span>{ <span class="cov9" title="638">&lt;-controller.gate }</span>()
-        <span class="cov9" title="638">activeCtx, cancel := context.WithCancel(ctx)
+        <span class="cov9" title="639">defer func() </span>{ <span class="cov9" title="639">&lt;-controller.gate }</span>()
+        <span class="cov9" title="639">activeCtx, cancel := context.WithCancel(ctx)
         stop := context.AfterFunc(controller.lifetime, cancel)
         defer stop()
         defer cancel()
         if _, err := controller.prepare(activeCtx); err != nil </span>{
                 <span class="cov1" title="2">return err
 </span>        }
-        <span class="cov9" title="636">current := &amp;action{controller: controller, ctx: activeCtx}
+        <span class="cov9" title="637">current := &amp;action{controller: controller, ctx: activeCtx}
         err := execute(current)
         if err == nil </span>{
                 <span class="cov9" title="587">err = activeCtx.Err()
 </span>        }
-        <span class="cov9" title="636">if err != nil &amp;&amp; current.dirty </span>{
-                <span class="cov5" title="45">attempt := controller.beginCleanup(ctx)
+        <span class="cov9" title="637">if err != nil &amp;&amp; current.dirty </span>{
+                <span class="cov5" title="46">attempt := controller.beginCleanup(ctx)
                 if controller.isClosing() </span>{
                         <span class="cov1" title="2">release = releaseBoth
 </span>                }
-                <span class="cov5" title="45">cleanupErr := controller.cleanup(attempt, release)
+                <span class="cov5" title="46">cleanupErr := controller.cleanup(attempt, release)
                 controller.endCleanup(attempt)
                 err = errors.Join(err, cleanupErr)</span>
         }
-        <span class="cov9" title="636">return err</span>
+        <span class="cov9" title="637">return err</span>
 }
 
 func (controller *Controller) prepare(ctx context.Context) (bool, error) {
-        <span class="cov9" title="717">generation, err := controller.transport.Prepare(ctx)
+        <span class="cov9" title="720">generation, err := controller.transport.Prepare(ctx)
         if err != nil </span>{
-                <span class="cov2" title="3">return false, err
+                <span class="cov2" title="3">return false, transportError{err}
 </span>        }
-        <span class="cov9" title="714">changed := !controller.prepared || controller.generation != generation
+        <span class="cov9" title="717">changed := !controller.prepared || controller.generation != generation
         if changed </span>{
                 // Transport preparation resets keyboard and relative reports. An absolute
                 // hold survives that reset and must be released on its own report ID.
-                <span class="cov8" title="322">controller.relativeButtons, controller.relativePending = 0, 0
+                <span class="cov8" title="323">controller.relativeButtons, controller.relativePending = 0, 0
                 if controller.absoluteButtons|controller.absolutePending != 0 </span>{
                         <span class="cov2" title="4">point := controller.absolutePosition
                         if err := controller.writeReport(ctx, ch9329.MouseAbsolute(0, point.X, point.Y, 0)); err != nil </span>{
                                 <span class="cov1" title="1">return false, fmt.Errorf("prepare absolute mouse release: %w", err)
 </span>                        }
                 }
-                <span class="cov8" title="321">controller.buttons = 0</span>
+                <span class="cov8" title="322">controller.buttons = 0</span>
         }
-        <span class="cov9" title="713">controller.prepared, controller.generation = true, generation
+        <span class="cov9" title="716">controller.prepared, controller.generation = true, generation
         return changed, nil</span>
 }
 
 func (current *action) write(frame []byte) error {
-        <span class="cov9" title="960">if err := current.ctx.Err(); err != nil </span>{
+        <span class="cov9" title="961">if err := current.ctx.Err(); err != nil </span>{
                 <span class="cov3" title="6">return err
 </span>        }
-        <span class="cov9" title="954">current.dirty = true // A failed send may already have reached the target.
+        <span class="cov9" title="955">current.dirty = true // A failed send may already have reached the target.
         return current.controller.writeFrame(current.ctx, frame)</span>
 }
 
@@ -6693,7 +6709,7 @@ func (current *action) writeExact(frame []byte) error {
 // Failed writes may already have reached the chip. Retain both the previous
 // and attempted holds until that report ID is successfully updated or reset.
 func (controller *Controller) writeFrame(ctx context.Context, frame []byte) error {
-        <span class="cov9" title="1022">if len(frame) &gt;= 12 &amp;&amp; frame[3] == 0x04 &amp;&amp; binary.LittleEndian.Uint16(frame[7:9]) == 0 &amp;&amp; binary.LittleEndian.Uint16(frame[9:11]) == 0 </span>{
+        <span class="cov9" title="1025">if len(frame) &gt;= 12 &amp;&amp; frame[3] == 0x04 &amp;&amp; binary.LittleEndian.Uint16(frame[7:9]) == 0 &amp;&amp; binary.LittleEndian.Uint16(frame[9:11]) == 0 </span>{
                 // Some targets ignore all-zero absolute motion. Preposition without
                 // pressing new buttons, then send the exact requested coordinates.
                 <span class="cov5" title="24">held := controller.absoluteButtons &amp;^ controller.absolutePending
@@ -6701,30 +6717,32 @@ func (controller *Controller) writeFrame(ctx context.Context, frame []byte) erro
                         <span class="cov0" title="0">return err
 </span>                }
         }
-        <span class="cov9" title="1022">return controller.writeReport(ctx, frame)</span>
+        <span class="cov9" title="1025">return controller.writeReport(ctx, frame)</span>
 }
 
 func (controller *Controller) writeReport(ctx context.Context, frame []byte) error {
-        <span class="cov10" title="1095">if err := ctx.Err(); err != nil </span>{
+        <span class="cov10" title="1098">if err := ctx.Err(); err != nil </span>{
                 <span class="cov2" title="3">return err
 </span>        }
-        <span class="cov9" title="1092">var held, pending *byte
+        <span class="cov9" title="1095">var held, pending *byte
         if len(frame) &gt;= 12 &amp;&amp; frame[3] == 0x04 </span>{
-                <span class="cov8" title="341">held, pending = &amp;controller.absoluteButtons, &amp;controller.absolutePending
+                <span class="cov8" title="342">held, pending = &amp;controller.absoluteButtons, &amp;controller.absolutePending
                 controller.absolutePosition = Point{int(binary.LittleEndian.Uint16(frame[7:9])), int(binary.LittleEndian.Uint16(frame[9:11]))}
-</span>        } else <span class="cov9" title="751">if len(frame) &gt;= 11 &amp;&amp; frame[3] == 0x05 </span>{
-                <span class="cov8" title="238">held, pending = &amp;controller.relativeButtons, &amp;controller.relativePending
+</span>        } else <span class="cov9" title="753">if len(frame) &gt;= 11 &amp;&amp; frame[3] == 0x05 </span>{
+                <span class="cov8" title="240">held, pending = &amp;controller.relativeButtons, &amp;controller.relativePending
 </span>        }
-        <span class="cov9" title="1092">if held != nil </span>{
-                <span class="cov9" title="579">*pending |= *held | frame[6]
+        <span class="cov9" title="1095">if held != nil </span>{
+                <span class="cov9" title="582">*pending |= *held | frame[6]
 </span>        }
-        <span class="cov9" title="1092">err := controller.transport.WriteFrame(ctx, frame)
-        if err == nil &amp;&amp; held != nil </span>{
-                <span class="cov9" title="544">*held = frame[6]
+        <span class="cov9" title="1095">if err := controller.transport.WriteFrame(ctx, frame); err != nil </span>{
+                <span class="cov5" title="43">return transportError{err}
+</span>        }
+        <span class="cov9" title="1052">if held != nil </span>{
+                <span class="cov9" title="546">*held = frame[6]
                 *pending = 0
                 controller.buttons = controller.absoluteButtons | controller.relativeButtons
 </span>        }
-        <span class="cov9" title="1092">return err</span>
+        <span class="cov9" title="1052">return nil</span>
 }
 
 type cleanupAttempt struct {
@@ -6739,18 +6757,18 @@ type cleanupAttempt struct {
 }
 
 func (controller *Controller) beginCleanup(ctx context.Context) *cleanupAttempt {
-        <span class="cov6" title="73">cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+        <span class="cov6" title="75">cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
         return controller.registerCleanup(cleanupCtx, cancel)
 </span>}
 
 func (controller *Controller) registerCleanup(ctx context.Context, cancel context.CancelFunc) *cleanupAttempt {
-        <span class="cov6" title="79">attempt := &amp;cleanupAttempt{ctx: ctx, cancel: cancel}
+        <span class="cov6" title="81">attempt := &amp;cleanupAttempt{ctx: ctx, cancel: cancel}
         controller.mu.Lock()
         controller.active = attempt
         if controller.closing </span>{
                 <span class="cov4" title="19">controller.shutdown = attempt
 </span>        }
-        <span class="cov6" title="79">controller.mu.Unlock()
+        <span class="cov6" title="81">controller.mu.Unlock()
         return attempt</span>
 }
 
@@ -6778,41 +6796,41 @@ func (controller *Controller) releaseHeld(ctx context.Context, release releaseMa
 }
 
 func (controller *Controller) endCleanup(attempt *cleanupAttempt) {
-        <span class="cov6" title="62">controller.mu.Lock()
+        <span class="cov6" title="64">controller.mu.Lock()
         defer controller.mu.Unlock()
         controller.active = nil
         if controller.closing </span>{
                 <span class="cov3" title="5">controller.shutdown = attempt
 </span>        } else {
-                <span class="cov6" title="57">attempt.cancel()
+                <span class="cov6" title="59">attempt.cancel()
 </span>        }
 }
 
 // cleanup runs only with the gate held. One preparation and at most one attempt
 // per release report are shared if shutdown overlaps an ordinary input cleanup.
 func (controller *Controller) cleanup(attempt *cleanupAttempt, release releaseMask) error {
-        <span class="cov6" title="84">if !attempt.prepared </span>{
-                <span class="cov6" title="79">attempt.prepared = true
+        <span class="cov6" title="86">if !attempt.prepared </span>{
+                <span class="cov6" title="81">attempt.prepared = true
                 changed, err := controller.prepare(attempt.ctx)
                 if err != nil </span>{
                         <span class="cov1" title="2">attempt.failed = true
                         attempt.err = fmt.Errorf("prepare release: %w", err)
-</span>                } else <span class="cov6" title="77">if changed </span>{
+</span>                } else <span class="cov6" title="79">if changed </span>{
                         <span class="cov2" title="4">attempt.keyboard, attempt.mouseAbsolute, attempt.mouseRelative = true, true, true
 </span>                }
         }
-        <span class="cov6" title="84">if attempt.failed </span>{
+        <span class="cov6" title="86">if attempt.failed </span>{
                 <span class="cov1" title="2">return attempt.err
 </span>        }
-        <span class="cov6" title="82">if release&amp;releaseKeyboard != 0 &amp;&amp; !attempt.keyboard </span>{
-                <span class="cov5" title="43">attempt.keyboard = true
+        <span class="cov6" title="84">if release&amp;releaseKeyboard != 0 &amp;&amp; !attempt.keyboard </span>{
+                <span class="cov5" title="45">attempt.keyboard = true
                 err := controller.transport.WriteFrame(attempt.ctx, ch9329.Keyboard(0))
                 if err != nil </span>{
-                        <span class="cov4" title="11">attempt.err = errors.Join(attempt.err, fmt.Errorf("release keyboard: %w", err))
+                        <span class="cov4" title="11">attempt.err = errors.Join(attempt.err, fmt.Errorf("release keyboard: %w", transportError{err}))
 </span>                }
         }
-        <span class="cov6" title="82">if release&amp;releaseMouse != 0 &amp;&amp; !attempt.mouseAbsolute </span>{
-                <span class="cov6" title="68">attempt.mouseAbsolute = true
+        <span class="cov6" title="84">if release&amp;releaseMouse != 0 &amp;&amp; !attempt.mouseAbsolute </span>{
+                <span class="cov6" title="70">attempt.mouseAbsolute = true
                 if controller.absoluteButtons|controller.absolutePending != 0 </span>{
                         <span class="cov4" title="19">point := controller.absolutePosition
 </span>                        // Release-only cleanup must never preposition with a held mask.
@@ -6821,14 +6839,14 @@ func (controller *Controller) cleanup(attempt *cleanupAttempt, release releaseMa
 </span>                        }
                 }
         }
-        <span class="cov6" title="82">if release&amp;releaseMouse != 0 &amp;&amp; !attempt.mouseRelative </span>{
-                <span class="cov6" title="68">attempt.mouseRelative = true
+        <span class="cov6" title="84">if release&amp;releaseMouse != 0 &amp;&amp; !attempt.mouseRelative </span>{
+                <span class="cov6" title="70">attempt.mouseRelative = true
                 err := controller.writeFrame(attempt.ctx, ch9329.MouseRelative(0, 0, 0, 0))
                 if err != nil </span>{
                         <span class="cov4" title="11">attempt.err = errors.Join(attempt.err, fmt.Errorf("release mouse: %w", err))
 </span>                }
         }
-        <span class="cov6" title="82">return attempt.err</span>
+        <span class="cov6" title="84">return attempt.err</span>
 }
 
 // Close attempts input release and permanently closes the transport.
@@ -6932,10 +6950,10 @@ func NewKeyboard(controller *Controller, layout *Layout) *Keyboard {
 // keyboard operations. Each operation snapshots its layout before resolving
 // input.
 func (keyboard *Keyboard) SetLayout(layout *Layout) {
-        <span class="cov10" title="1317748">if layout == nil </span>{
+        <span class="cov10" title="1128564">if layout == nil </span>{
                 <span class="cov0" title="0">panic("hid: nil keyboard layout")</span>
         }
-        <span class="cov10" title="1317748">keyboard.layout.Store(layout)</span>
+        <span class="cov10" title="1128564">keyboard.layout.Store(layout)</span>
 }
 
 type keyGroup struct {
@@ -6944,14 +6962,14 @@ type keyGroup struct {
 }
 
 func delayValue(value *time.Duration, fallback time.Duration) (time.Duration, error) {
-        <span class="cov7" title="22836">delay := fallback
+        <span class="cov7" title="15668">delay := fallback
         if value != nil </span>{
                 <span class="cov3" title="87">delay = *value
 </span>        }
-        <span class="cov7" title="22836">if delay &lt; 0 || delay &gt; MaxDelay </span>{
+        <span class="cov7" title="15668">if delay &lt; 0 || delay &gt; MaxDelay </span>{
                 <span class="cov1" title="4">return 0, fmt.Errorf("%w: %s (allowed 0..%s)", ErrDelay, delay, MaxDelay)
 </span>        }
-        <span class="cov7" title="22832">return delay, nil</span>
+        <span class="cov7" title="15664">return delay, nil</span>
 }
 
 // TypeText validates text before preparing hardware and types it as one action.
@@ -6965,29 +6983,29 @@ func (keyboard *Keyboard) TypeText(ctx context.Context, text string, options Typ
         <span class="cov4" title="220">layout := keyboard.layout.Load()
         var plan []keyGroup
         for _, token := range tokenize(text, options.Raw) </span>{
-                <span class="cov8" title="94409">var strokes []Stroke
+                <span class="cov8" title="100547">var strokes []Stroke
                 if token.tag </span>{
-                        <span class="cov7" title="30763">parts := strings.Split(token.text, "+")
+                        <span class="cov7" title="34855">parts := strings.Split(token.text, "+")
                         for i := range parts </span>{
-                                <span class="cov7" title="30768">parts[i] = strings.TrimSpace(parts[i])
+                                <span class="cov7" title="34860">parts[i] = strings.TrimSpace(parts[i])
 </span>                        }
-                        <span class="cov7" title="30763">strokes, err = layout.resolveKey(parts[len(parts)-1], parts[:len(parts)-1])</span>
-                } else <span class="cov8" title="63646">if options.Raw &amp;&amp; token.text == "\n" </span>{
-                        <span class="cov7" title="15368">strokes, err = layout.resolveKey("enter", nil)
+                        <span class="cov7" title="34855">strokes, err = layout.resolveKey(parts[len(parts)-1], parts[:len(parts)-1])</span>
+                } else <span class="cov8" title="65692">if options.Raw &amp;&amp; token.text == "\n" </span>{
+                        <span class="cov7" title="17416">strokes, err = layout.resolveKey("enter", nil)
 </span>                } else {
-                        <span class="cov7" title="48278">character, _ := utf8.DecodeRuneInString(token.text)
+                        <span class="cov7" title="48276">character, _ := utf8.DecodeRuneInString(token.text)
                         var ok bool
                         strokes, ok = layout.Lookup(character)
                         if !ok </span>{
-                                <span class="cov3" title="70">err = fmt.Errorf("%w: %q", ErrUnsupported, character)
+                                <span class="cov3" title="68">err = fmt.Errorf("%w: %q", ErrUnsupported, character)
 </span>                        }
                 }
-                <span class="cov8" title="94409">if err != nil </span>{
-                        <span class="cov3" title="105">return fmt.Errorf("rune %d: %w", token.position, err)
+                <span class="cov8" title="100547">if err != nil </span>{
+                        <span class="cov3" title="99">return fmt.Errorf("rune %d: %w", token.position, err)
 </span>                }
-                <span class="cov8" title="94304">plan = append(plan, keyGroup{strokes: strokes, delay: delay})</span>
+                <span class="cov8" title="100448">plan = append(plan, keyGroup{strokes: strokes, delay: delay})</span>
         }
-        <span class="cov4" title="115">return keyboard.play(ctx, plan)</span>
+        <span class="cov4" title="121">return keyboard.play(ctx, plan)</span>
 }
 
 // SendKey sends one named/hex key, standalone modifier, or layout character.
@@ -7015,21 +7033,21 @@ func (keyboard *Keyboard) SendKeySequence(ctx context.Context, steps []KeyStep, 
         <span class="cov3" title="73">layout := keyboard.layout.Load()
         plan := make([]keyGroup, len(steps))
         for i, step := range steps </span>{
-                <span class="cov7" title="22584">strokes, err := layout.resolveKey(step.Key, step.Modifiers)
+                <span class="cov7" title="15423">strokes, err := layout.resolveKey(step.Key, step.Modifiers)
                 if err != nil </span>{
-                        <span class="cov3" title="44">return fmt.Errorf("step %d: %w", i, err)
+                        <span class="cov3" title="51">return fmt.Errorf("step %d: %w", i, err)
 </span>                }
-                <span class="cov7" title="22540">stepDelay, err := delayValue(step.Delay, delay)
+                <span class="cov7" title="15372">stepDelay, err := delayValue(step.Delay, delay)
                 if err != nil </span>{
                         <span class="cov1" title="1">return fmt.Errorf("step %d: %w", i, err)
 </span>                }
-                <span class="cov7" title="22539">plan[i] = keyGroup{strokes: strokes, delay: stepDelay}</span>
+                <span class="cov7" title="15371">plan[i] = keyGroup{strokes: strokes, delay: stepDelay}</span>
         }
-        <span class="cov3" title="28">return keyboard.play(ctx, plan)</span>
+        <span class="cov2" title="21">return keyboard.play(ctx, plan)</span>
 }
 
 func (layout *Layout) resolveKey(key string, names []string) ([]Stroke, error) {
-        <span class="cov8" title="68940">var bits byte
+        <span class="cov8" title="67919">var bits byte
         for _, name := range names </span>{
                 <span class="cov2" title="10">bit, ok := Modifier(name)
                 if !ok </span>{
@@ -7037,31 +7055,31 @@ func (layout *Layout) resolveKey(key string, names []string) ([]Stroke, error) {
 </span>                }
                 <span class="cov2" title="8">bits |= bit</span>
         }
-        <span class="cov8" title="68938">if code, ok := SpecialKey(key); ok </span>{
-                <span class="cov7" title="15378">return []Stroke{{Modifier: bits, Keycode: code}}, nil
+        <span class="cov8" title="67917">if code, ok := SpecialKey(key); ok </span>{
+                <span class="cov7" title="17426">return []Stroke{{Modifier: bits, Keycode: code}}, nil
 </span>        }
-        <span class="cov7" title="53560">if bit, ok := Modifier(key); ok </span>{
+        <span class="cov7" title="50491">if bit, ok := Modifier(key); ok </span>{
                 <span class="cov0" title="0">return []Stroke{{Modifier: bits | bit}}, nil
 </span>        }
-        <span class="cov7" title="53560">if utf8.RuneCountInString(key) != 1 </span>{
+        <span class="cov7" title="50491">if utf8.RuneCountInString(key) != 1 </span>{
                 <span class="cov1" title="2">return nil, fmt.Errorf("%w: %q", ErrKeycode, key)
 </span>        }
-        <span class="cov7" title="53558">character, _ := utf8.DecodeRuneInString(key)
+        <span class="cov7" title="50489">character, _ := utf8.DecodeRuneInString(key)
         strokes, ok := layout.Lookup(character)
         if !ok </span>{
-                <span class="cov3" title="78">return nil, fmt.Errorf("%w: %q", ErrUnsupported, character)
+                <span class="cov3" title="81">return nil, fmt.Errorf("%w: %q", ErrUnsupported, character)
 </span>        }
-        <span class="cov7" title="53480">for i := range strokes </span>{
-                <span class="cov7" title="53481">strokes[i].Modifier |= bits
+        <span class="cov7" title="50408">for i := range strokes </span>{
+                <span class="cov7" title="50409">strokes[i].Modifier |= bits
 </span>        }
-        <span class="cov7" title="53480">return strokes, nil</span>
+        <span class="cov7" title="50408">return strokes, nil</span>
 }
 
 func (keyboard *Keyboard) play(ctx context.Context, plan []keyGroup) error {
-        <span class="cov4" title="365">if len(plan) == 0 </span>{
+        <span class="cov4" title="364">if len(plan) == 0 </span>{
                 <span class="cov1" title="2">return ctx.Err()
 </span>        }
-        <span class="cov4" title="363">return keyboard.controller.run(ctx, releaseKeyboard, func(current *action) error </span>{
+        <span class="cov4" title="362">return keyboard.controller.run(ctx, releaseKeyboard, func(current *action) error </span>{
                 <span class="cov3" title="54">for _, group := range plan </span>{
                         <span class="cov4" title="123">for _, stroke := range group.strokes </span>{
                                 <span class="cov4" title="125">if err := current.ctx.Err(); err != nil </span>{
@@ -7127,7 +7145,7 @@ var specialKeys = map[string]byte{
 
 // Modifier resolves a case-insensitive modifier name to its bitmask.
 func Modifier(name string) (byte, bool) {
-        <span class="cov9" title="80786">bit, ok := modifiers[strings.ToLower(name)]
+        <span class="cov9" title="77717">bit, ok := modifiers[strings.ToLower(name)]
         return bit, ok
 </span>}
 
@@ -7136,16 +7154,16 @@ func Modifier(name string) (byte, bool) {
 // Hexadecimal codes use 0x followed by digits and must fit in one byte.
 // A zero keycode is valid; the bool distinguishes it from an invalid name.
 func SpecialKey(name string) (byte, bool) {
-        <span class="cov9" title="134587">name = strings.ToLower(name)
+        <span class="cov9" title="133566">name = strings.ToLower(name)
         if keycode, ok := specialKeys[name]; ok </span>{
-                <span class="cov8" title="15426">return keycode, true
+                <span class="cov8" title="17474">return keycode, true
 </span>        }
-        <span class="cov9" title="119161">return hexKeycode(name)</span>
+        <span class="cov9" title="116092">return hexKeycode(name)</span>
 }
 
 func hexKeycode(text string) (byte, bool) {
-        <span class="cov10" title="164938">if len(text) &lt;= 2 || !strings.EqualFold(text[:2], "0x") </span>{
-                <span class="cov9" title="119135">return 0, false
+        <span class="cov10" title="161869">if len(text) &lt;= 2 || !strings.EqualFold(text[:2], "0x") </span>{
+                <span class="cov9" title="116066">return 0, false
 </span>        }
         <span class="cov9" title="45803">value, err := strconv.ParseUint(text[2:], 16, 8)
         return byte(value), err == nil</span>
@@ -7211,7 +7229,7 @@ type LayoutInfo struct {
 // It is safe to call concurrently; changing the returned slice does not change
 // the layout.
 func (layout *Layout) Lookup(character rune) ([]Stroke, bool) {
-        <span class="cov10" title="103283">strokes, ok := layout.characters[character]
+        <span class="cov10" title="100212">strokes, ok := layout.characters[character]
         return slices.Clone(strokes), ok
 </span>}
 
@@ -7256,7 +7274,7 @@ func ListLayouts(userDirectory string) ([]LayoutInfo, error) {
                 <span class="cov3" title="26">result = append(result, info)</span>
         }
         <span class="cov2" title="4">slices.SortFunc(result, func(left, right LayoutInfo) int </span>{
-                <span class="cov3" title="45">return strings.Compare(left.Name, right.Name)
+                <span class="cov4" title="47">return strings.Compare(left.Name, right.Name)
 </span>        })
         <span class="cov2" title="4">return result, nil</span>
 }
@@ -7526,47 +7544,47 @@ type mouseMapping struct {
 }
 
 func newMouseMapping() *mouseMapping {
-        <span class="cov9" title="290">identity := MappingTransform{ScaleX: 1, ScaleY: 1}
+        <span class="cov9" title="291">identity := MappingTransform{ScaleX: 1, ScaleY: 1}
         return &amp;mouseMapping{state: MappingState{Mode: "legacy", Revision: 1, Ready: true, Transform: &amp;identity}, changed: make(chan struct{}), update: make(chan struct{}, 1), actions: make(map[uint64]context.CancelFunc)}
 </span>}
 
 func (mapping *mouseMapping) acquireUpdate(ctx context.Context) error {
-        <span class="cov7" title="64">if err := ctx.Err(); err != nil </span>{
+        <span class="cov7" title="65">if err := ctx.Err(); err != nil </span>{
                 <span class="cov1" title="1">return err
 </span>        }
-        <span class="cov7" title="63">select </span>{
+        <span class="cov7" title="64">select </span>{
         case &lt;-ctx.Done():
                 <span class="cov2" title="2">return ctx.Err()</span>
-        case mapping.update &lt;- struct{}{}:<span class="cov7" title="61"></span>
+        case mapping.update &lt;- struct{}{}:<span class="cov7" title="62"></span>
         }
-        <span class="cov7" title="61">if err := ctx.Err(); err != nil </span>{
+        <span class="cov7" title="62">if err := ctx.Err(); err != nil </span>{
                 <span class="cov0" title="0">&lt;-mapping.update
                 return err
 </span>        }
-        <span class="cov7" title="61">return nil</span>
+        <span class="cov7" title="62">return nil</span>
 }
 
 func (mapping *mouseMapping) notifyLocked() {
-        <span class="cov7" title="87">close(mapping.changed)
+        <span class="cov7" title="89">close(mapping.changed)
         mapping.changed = make(chan struct{})
 </span>}
 
 func (mapping *mouseMapping) snapshotLocked() MappingState {
-        <span class="cov10" title="340">state := mapping.state
+        <span class="cov10" title="341">state := mapping.state
         if state.Geometry != nil </span>{
                 <span class="cov6" title="31">value := *state.Geometry
                 state.Geometry = &amp;value
 </span>        }
-        <span class="cov10" title="340">if state.Transform != nil </span>{
-                <span class="cov9" title="329">value := *state.Transform
+        <span class="cov10" title="341">if state.Transform != nil </span>{
+                <span class="cov9" title="330">value := *state.Transform
                 state.Transform = &amp;value
 </span>        }
-        <span class="cov10" title="340">return state</span>
+        <span class="cov10" title="341">return state</span>
 }
 
-func (mouse *Mouse) Mapping() MappingState { <span class="cov9" title="339">state, _ := mouse.WatchMapping(); return state }</span>
+func (mouse *Mouse) Mapping() MappingState { <span class="cov9" title="340">state, _ := mouse.WatchMapping(); return state }</span>
 func (mouse *Mouse) WatchMapping() (MappingState, &lt;-chan struct{}) {
-        <span class="cov10" title="340">mapping := mouse.mapping
+        <span class="cov10" title="341">mapping := mouse.mapping
         mapping.mu.Lock()
         defer mapping.mu.Unlock()
         return mapping.snapshotLocked(), mapping.changed
@@ -7574,34 +7592,34 @@ func (mouse *Mouse) WatchMapping() (MappingState, &lt;-chan struct{}) {
 
 // Mapping transitions cancel old actions before waiting for their release cleanup.
 func (mouse *Mouse) changeMapping(ctx context.Context, change func(*mouseMapping)) error {
-        <span class="cov5" title="25">mapping := mouse.mapping
+        <span class="cov6" title="26">mapping := mouse.mapping
         if err := mapping.acquireUpdate(ctx); err != nil </span>{
                 <span class="cov1" title="1">return err
 </span>        }
-        <span class="cov5" title="24">defer func() </span>{ <span class="cov5" title="24">&lt;-mapping.update }</span>()
-        <span class="cov5" title="24">return mouse.changeMappingLocked(ctx, change)</span>
+        <span class="cov5" title="25">defer func() </span>{ <span class="cov5" title="25">&lt;-mapping.update }</span>()
+        <span class="cov5" title="25">return mouse.changeMappingLocked(ctx, change)</span>
 }
 
 func (mouse *Mouse) changeMappingLocked(ctx context.Context, change func(*mouseMapping)) error {
-        <span class="cov6" title="29">mapping := mouse.mapping
+        <span class="cov6" title="30">mapping := mouse.mapping
         if err := ctx.Err(); err != nil </span>{
                 <span class="cov0" title="0">return err
 </span>        }
-        <span class="cov6" title="29">mapping.mu.Lock()
+        <span class="cov6" title="30">mapping.mu.Lock()
         mapping.transition = true
         mapping.state.Revision++
         mapping.state.Ready = false
         for _, cancel := range mapping.actions </span>{
-                <span class="cov2" title="3">cancel()
+                <span class="cov3" title="4">cancel()
 </span>        }
-        <span class="cov6" title="29">mapping.notifyLocked()
+        <span class="cov6" title="30">mapping.notifyLocked()
         mapping.mu.Unlock()
         err := mouse.releaseMappingInput(ctx)
         mapping.mu.Lock()
         defer mapping.mu.Unlock()
         mapping.transition = false
         if err == nil </span>{
-                <span class="cov5" title="24">change(mapping)
+                <span class="cov5" title="25">change(mapping)
 </span>        } else {
                 <span class="cov3" title="5">mapping.state.Ready = mapping.state.Mode == "legacy"
                 if !mapping.state.Ready </span>{
@@ -7609,20 +7627,20 @@ func (mouse *Mouse) changeMappingLocked(ctx context.Context, change func(*mouseM
 </span>                }
                 <span class="cov3" title="5">mapping.state.Message = err.Error()</span>
         }
-        <span class="cov6" title="29">mapping.notifyLocked()
+        <span class="cov6" title="30">mapping.notifyLocked()
         return err</span>
 }
 
 func (mouse *Mouse) releaseMappingInput(ctx context.Context) error {
-        <span class="cov6" title="29">controller := mouse.controller
+        <span class="cov6" title="30">controller := mouse.controller
         if err := controller.acquire(ctx); err != nil </span>{
                 <span class="cov1" title="1">return err
 </span>        }
-        <span class="cov6" title="28">defer func() </span>{ <span class="cov6" title="28">&lt;-controller.gate }</span>()
-        <span class="cov6" title="28">if !controller.prepared </span>{
+        <span class="cov6" title="29">defer func() </span>{ <span class="cov6" title="29">&lt;-controller.gate }</span>()
+        <span class="cov6" title="29">if !controller.prepared </span>{
                 <span class="cov5" title="19">return nil
 </span>        }
-        <span class="cov4" title="9">attempt := controller.beginCleanup(ctx)
+        <span class="cov4" title="10">attempt := controller.beginCleanup(ctx)
         err := controller.cleanup(attempt, releaseBoth)
         controller.endCleanup(attempt)
         return err</span>
@@ -7671,11 +7689,11 @@ func (mouse *Mouse) SetMapping(ctx context.Context, request MappingSet) error {
 }
 
 func (mouse *Mouse) ResetMapping(ctx context.Context) error {
-        <span class="cov4" title="7">return mouse.changeMapping(ctx, func(mapping *mouseMapping) </span>{
-                <span class="cov3" title="4">state := &amp;mapping.state
+        <span class="cov4" title="8">return mouse.changeMapping(ctx, func(mapping *mouseMapping) </span>{
+                <span class="cov3" title="5">state := &amp;mapping.state
                 state.Geometry = nil
                 if state.Mode == "legacy" </span>{
-                        <span class="cov1" title="1">state.Transform = &amp;MappingTransform{ScaleX: 1, ScaleY: 1}
+                        <span class="cov2" title="2">state.Transform = &amp;MappingTransform{ScaleX: 1, ScaleY: 1}
                         state.Ready = true
                         state.Message = ""
 </span>                } else {
@@ -7776,54 +7794,54 @@ func WithMappingRevision(ctx context.Context, revision uint64) context.Context {
 </span>}
 
 func (mouse *Mouse) prepareMapping(ctx context.Context, pixels bool, points ...Point) ([]Point, uint64, error) {
-        <span class="cov9" title="231">mapping := mouse.mapping
+        <span class="cov9" title="232">mapping := mouse.mapping
         mapping.mu.Lock()
         defer mapping.mu.Unlock()
         state := mapping.state
         if expected, ok := ctx.Value(mappingRevisionKey{}).(uint64); ok &amp;&amp; expected != state.Revision </span>{
                 <span class="cov2" title="3">return nil, 0, ErrMappingChanged
 </span>        }
-        <span class="cov9" title="228">if mapping.transition || !state.Ready || state.Transform == nil </span>{
+        <span class="cov9" title="229">if mapping.transition || !state.Ready || state.Transform == nil </span>{
                 <span class="cov2" title="3">return nil, 0, ErrMappingUnavailable
 </span>        }
-        <span class="cov9" title="225">width, height := mouse.width, mouse.height
+        <span class="cov9" title="226">width, height := mouse.width, mouse.height
         if width == 0 </span>{
                 <span class="cov5" title="25">width = state.Capture.Width
 </span>        }
-        <span class="cov9" title="225">if height == 0 </span>{
+        <span class="cov9" title="226">if height == 0 </span>{
                 <span class="cov5" title="25">height = state.Capture.Height
 </span>        }
-        <span class="cov9" title="225">if pixels &amp;&amp; (width &lt;= 0 || height &lt;= 0) </span>{
+        <span class="cov9" title="226">if pixels &amp;&amp; (width &lt;= 0 || height &lt;= 0) </span>{
                 <span class="cov3" title="5">return nil, 0, ErrMappingUnavailable
 </span>        }
-        <span class="cov9" title="220">result := make([]Point, len(points))
+        <span class="cov9" title="221">result := make([]Point, len(points))
         for index, point := range points </span>{
-                <span class="cov9" title="234">if pixels </span>{
+                <span class="cov9" title="235">if pixels </span>{
                         <span class="cov9" title="212">var err error
                         point, err = pixelPosition(point, width, height)
                         if err != nil </span>{
                                 <span class="cov5" title="20">return nil, 0, err
 </span>                        }
                 }
-                <span class="cov9" title="214">value, err := state.Transform.apply(point)
+                <span class="cov9" title="215">value, err := state.Transform.apply(point)
                 if err != nil </span>{
                         <span class="cov1" title="1">return nil, 0, err
 </span>                }
-                <span class="cov9" title="213">result[index] = value</span>
+                <span class="cov9" title="214">result[index] = value</span>
         }
-        <span class="cov9" title="199">return result, state.Revision, nil</span>
+        <span class="cov9" title="200">return result, state.Revision, nil</span>
 }
 
 func (transform MappingTransform) apply(point Point) (Point, error) {
-        <span class="cov9" title="239">if _, err := normalizedPoint(point.X, point.Y); err != nil </span>{
+        <span class="cov9" title="240">if _, err := normalizedPoint(point.X, point.Y); err != nil </span>{
                 <span class="cov2" title="2">return Point{}, err
 </span>        }
-        <span class="cov9" title="237">x := float64(point.X)*transform.ScaleX + transform.TranslateX
+        <span class="cov9" title="238">x := float64(point.X)*transform.ScaleX + transform.TranslateX
         y := float64(point.Y)*transform.ScaleY + transform.TranslateY
         if math.IsNaN(x) || math.IsNaN(y) || math.IsInf(x, 0) || math.IsInf(y, 0) || x &lt; -1e-7 || x &gt; 4095+1e-7 || y &lt; -1e-7 || y &gt; 4095+1e-7 </span>{
                 <span class="cov3" title="5">return Point{}, ErrCoordinates
 </span>        }
-        <span class="cov9" title="232">return Point{int(math.Round(x)), int(math.Round(y))}, nil</span>
+        <span class="cov9" title="233">return Point{int(math.Round(x)), int(math.Round(y))}, nil</span>
 }
 
 func (mouse *Mouse) runMapped(ctx context.Context, revision uint64, execute func(*action) error) error {
@@ -7831,7 +7849,7 @@ func (mouse *Mouse) runMapped(ctx context.Context, revision uint64, execute func
 </span>}
 
 func (mouse *Mouse) runMappedMask(ctx context.Context, revision uint64, release releaseMask, execute func(*action) error) error {
-        <span class="cov9" title="199">mapping := mouse.mapping
+        <span class="cov9" title="200">mapping := mouse.mapping
         ctx, cancel := context.WithCancel(ctx)
         defer cancel()
         mapping.mu.Lock()
@@ -7839,25 +7857,25 @@ func (mouse *Mouse) runMappedMask(ctx context.Context, revision uint64, release 
                 <span class="cov0" title="0">mapping.mu.Unlock()
                 return ErrMappingChanged
 </span>        }
-        <span class="cov9" title="199">mapping.nextAction++
+        <span class="cov9" title="200">mapping.nextAction++
         id := mapping.nextAction
         mapping.actions[id] = cancel
         mapping.mu.Unlock()
-        defer func() </span>{ <span class="cov9" title="199">mapping.mu.Lock(); delete(mapping.actions, id); mapping.mu.Unlock() }</span>()
-        <span class="cov9" title="199">err := mouse.controller.run(ctx, release, func(current *action) error </span>{
-                <span class="cov9" title="196">mapping.mu.Lock()
+        defer func() </span>{ <span class="cov9" title="200">mapping.mu.Lock(); delete(mapping.actions, id); mapping.mu.Unlock() }</span>()
+        <span class="cov9" title="200">err := mouse.controller.run(ctx, release, func(current *action) error </span>{
+                <span class="cov9" title="197">mapping.mu.Lock()
                 valid := !mapping.transition &amp;&amp; mapping.state.Revision == revision
                 mapping.mu.Unlock()
                 if !valid </span>{
                         <span class="cov0" title="0">return ErrMappingChanged
 </span>                }
-                <span class="cov9" title="196">return execute(current)</span>
+                <span class="cov9" title="197">return execute(current)</span>
         })
-        <span class="cov9" title="199">mapping.mu.Lock()
+        <span class="cov9" title="200">mapping.mu.Lock()
         changed := mapping.state.Revision != revision
         mapping.mu.Unlock()
         if changed </span>{
-                <span class="cov2" title="3">return errors.Join(ErrMappingChanged, err)
+                <span class="cov3" title="4">return errors.Join(ErrMappingChanged, err)
 </span>        }
         <span class="cov9" title="196">return err</span>
 }
@@ -7963,27 +7981,27 @@ type Mouse struct {
 
 // NewMouse validates target dimensions and mode without opening hardware.
 func NewMouse(controller *Controller, options MouseOptions) (*Mouse, error) {
-        <span class="cov9" title="295">if controller == nil </span>{
+        <span class="cov9" title="296">if controller == nil </span>{
                 <span class="cov1" title="1">panic("hid: nil mouse controller")</span>
         }
-        <span class="cov9" title="294">if options.Width &lt; 0 || options.Height &lt; 0 </span>{
+        <span class="cov9" title="295">if options.Width &lt; 0 || options.Height &lt; 0 </span>{
                 <span class="cov2" title="3">return nil, fmt.Errorf("%w: %dx%d", ErrScreenSize, options.Width, options.Height)
 </span>        }
-        <span class="cov9" title="291">relative, err := buttonMode(options.ButtonMode)
+        <span class="cov9" title="292">relative, err := buttonMode(options.ButtonMode)
         if err != nil </span>{
                 <span class="cov1" title="1">return nil, err
 </span>        }
-        <span class="cov9" title="290">if options.MappingMode != "" &amp;&amp; options.MappingMode != "legacy" &amp;&amp; options.MappingMode != "extended" </span>{
+        <span class="cov9" title="291">if options.MappingMode != "" &amp;&amp; options.MappingMode != "legacy" &amp;&amp; options.MappingMode != "extended" </span>{
                 <span class="cov0" title="0">return nil, ErrMapping
 </span>        }
-        <span class="cov9" title="290">mapping := newMouseMapping()
+        <span class="cov9" title="291">mapping := newMouseMapping()
         if options.MappingMode == "extended" </span>{
                 <span class="cov2" title="2">mapping.state.Mode = "extended"
                 mapping.state.Ready = false
                 mapping.state.Transform = nil
                 mapping.state.Message = "apply display geometry"
 </span>        }
-        <span class="cov9" title="290">return &amp;Mouse{controller: controller, width: options.Width, height: options.Height, relative: relative, absoluteRefresh: options.AbsoluteRefresh, mapping: mapping}, nil</span>
+        <span class="cov9" title="291">return &amp;Mouse{controller: controller, width: options.Width, height: options.Height, relative: relative, absoluteRefresh: options.AbsoluteRefresh, mapping: mapping}, nil</span>
 }
 
 // ButtonMode reports the configured default for mouse button actions.
@@ -7995,11 +8013,11 @@ func (mouse *Mouse) ButtonMode() string {
 }
 
 func buttonMode(mode string) (bool, error) {
-        <span class="cov9" title="343">switch mode </span>{
+        <span class="cov9" title="344">switch mode </span>{
         case "", "relative":
                 <span class="cov8" title="138">return true, nil</span>
         case "absolute":
-                <span class="cov8" title="197">return false, nil</span>
+                <span class="cov8" title="198">return false, nil</span>
         default:
                 <span class="cov4" title="8">return false, fmt.Errorf("%w: %q", ErrButtonMode, mode)</span>
         }
@@ -8094,7 +8112,7 @@ func (mouse *Mouse) runButton(ctx context.Context, plan buttonPlan, execute func
 }
 
 func (mouse *Mouse) moveAbs(current *action, position Point) error {
-        <span class="cov7" title="104">controller := mouse.controller
+        <span class="cov8" title="105">controller := mouse.controller
         if mouse.absoluteRefresh &amp;&amp; position != (Point{}) &amp;&amp; controller.buttons|controller.absolutePending|controller.relativePending == 0 </span>{
                 // Some targets cache absolute axes even after relative or physical motion.
                 <span class="cov6" title="34">neighbor := Point{position.X, position.Y ^ 1}
@@ -8105,7 +8123,7 @@ func (mouse *Mouse) moveAbs(current *action, position Point) error {
                         <span class="cov1" title="1">return err
 </span>                }
         }
-        <span class="cov7" title="103">return current.write(ch9329.MouseAbsolute(controller.absoluteButtons, position.X, position.Y, 0))</span>
+        <span class="cov7" title="104">return current.write(ch9329.MouseAbsolute(controller.absoluteButtons, position.X, position.Y, 0))</span>
 }
 
 // MoveRel moves by -127..127 on each axis, preserving held buttons.
@@ -8985,9 +9003,9 @@ func (source *Audio) publish(block alsa.Block) {
         <span class="cov10" title="67">source.mu.Lock()
         defer source.mu.Unlock()
         if source.ended </span>{
-                <span class="cov9" title="49">return
+                <span class="cov9" title="51">return
 </span>        }
-        <span class="cov7" title="18">for subscription := range source.subs </span>{
+        <span class="cov6" title="16">for subscription := range source.subs </span>{
                 <span class="cov8" title="28">for len(subscription.queue) &gt;= 10 </span>{
                         <span class="cov3" title="4">subscription.pop()
 </span>                }
@@ -9972,12 +9990,12 @@ func (p *Port) adapterExchange(parent context.Context, r adapterReader, request 
 </span>        }
         <span class="cov6" title="87">woke := make(chan struct{})
         stop := context.AfterFunc(ctx, func() </span>{
-                <span class="cov2" title="4">_ = r.SetReadDeadline(time.Unix(1, 0))
+                <span class="cov1" title="2">_ = r.SetReadDeadline(time.Unix(1, 0))
                 close(woke)
 </span>        })
         <span class="cov6" title="87">defer func() </span>{
                 <span class="cov6" title="87">if !stop() </span>{
-                        <span class="cov2" title="4">&lt;-woke
+                        <span class="cov1" title="2">&lt;-woke
 </span>                }
         }()
         <span class="cov6" title="87">if err := p.send(ctx, request); err != nil </span>{
@@ -10438,10 +10456,10 @@ func (p *Port) check(ctx context.Context) error {
                 <span class="cov3" title="10">return os.ErrClosed
 </span>        }
         <span class="cov9" title="3090">if err := ctx.Err(); err != nil </span>{
-                <span class="cov4" title="18">return err
+                <span class="cov4" title="16">return err
 </span>        }
-        <span class="cov9" title="3072">if deadline, ok := ctx.Deadline(); ok &amp;&amp; !time.Now().Before(deadline) </span>{
-                <span class="cov2" title="3">return context.DeadlineExceeded
+        <span class="cov9" title="3074">if deadline, ok := ctx.Deadline(); ok &amp;&amp; !time.Now().Before(deadline) </span>{
+                <span class="cov2" title="5">return context.DeadlineExceeded
 </span>        }
         <span class="cov9" title="3069">return nil</span>
 }
@@ -11045,8 +11063,8 @@ func (device *Device) Formats() []PixelFormat {
 </span>}
 
 func (device *Device) check(ctx context.Context) error {
-        <span class="cov10" title="410">if err := ctx.Err(); err != nil </span>{
-                <span class="cov7" title="67">return err
+        <span class="cov10" title="412">if err := ctx.Err(); err != nil </span>{
+                <span class="cov7" title="69">return err
 </span>        }
         <span class="cov9" title="343">if device.lifetime.Err() != nil </span>{
                 <span class="cov3" title="7">return ErrClosed
@@ -11060,19 +11078,19 @@ func (device *Device) acquire(ctx context.Context) error {
 </span>        }
         <span class="cov8" title="173">select </span>{
         case &lt;-ctx.Done():
-                <span class="cov7" title="72">return ctx.Err()</span>
+                <span class="cov7" title="70">return ctx.Err()</span>
         case &lt;-device.lifetime.Done():
                 <span class="cov1" title="1">return ErrClosed</span>
         case &lt;-device.gate:
-                <span class="cov7" title="100">if err := device.check(ctx); err != nil </span>{
-                        <span class="cov7" title="57">device.release()
+                <span class="cov7" title="102">if err := device.check(ctx); err != nil </span>{
+                        <span class="cov7" title="59">device.release()
                         return err
 </span>                }
                 <span class="cov6" title="43">return nil</span>
         }
 }
 
-func (device *Device) release() { <span class="cov8" title="174">device.gate &lt;- struct{}{} }</span>
+func (device *Device) release() { <span class="cov8" title="176">device.gate &lt;- struct{}{} }</span>
 
 // ReadFrame waits for one descriptor-valid frame, preserving compressed bytes
 // or returning owned raw pixels. It does not apply warm-up sleeps or filter image
@@ -12001,7 +12019,7 @@ func (manager *audioManager) control() {
         <span class="cov6" title="30">defer close(manager.done)
         var attempted audioKey
         for </span>{
-                <span class="cov9" title="165">video, videoChanged := manager.video.Watch()
+                <span class="cov9" title="172">video, videoChanged := manager.video.Watch()
                 manager.mu.Lock()
                 key := audioKey{video.Generation, manager.active}
                 want := manager.ctx.Err() == nil &amp;&amp; manager.clients != 0 &amp;&amp; manager.options.Device != "off" &amp;&amp;
@@ -12010,34 +12028,34 @@ func (manager *audioManager) control() {
                         <span class="cov5" title="12">manager.run.cancel()
                         manager.notifyLocked()
 </span>                }
-                <span class="cov9" title="165">if manager.run == nil &amp;&amp; want &amp;&amp; key != attempted </span>{
+                <span class="cov9" title="172">if manager.run == nil &amp;&amp; want &amp;&amp; key != attempted </span>{
                         <span class="cov6" title="33">ctx, cancel := context.WithCancel(manager.ctx)
                         run := &amp;audioRun{key: key, ctx: ctx, cancel: cancel, done: make(chan struct{})}
                         manager.run, attempted = run, key
                         go manager.own(run, video.Device)
 </span>                }
-                <span class="cov9" title="165">run := manager.run
+                <span class="cov9" title="172">run := manager.run
                 changed := manager.changed
                 manager.mu.Unlock()
                 if manager.ctx.Err() != nil &amp;&amp; run == nil </span>{
                         <span class="cov6" title="30">return
 </span>                }
-                <span class="cov9" title="135">var ended &lt;-chan struct{}
+                <span class="cov9" title="142">var ended &lt;-chan struct{}
                 if run != nil </span>{
-                        <span class="cov8" title="92">ended = run.done
+                        <span class="cov8" title="96">ended = run.done
 </span>                }
-                <span class="cov9" title="135">var retry &lt;-chan time.Time
+                <span class="cov9" title="142">var retry &lt;-chan time.Time
                 if run == nil &amp;&amp; want &amp;&amp; key == attempted &amp;&amp; manager.options.retryInterval &gt; 0 </span>{
                         <span class="cov3" title="4">retry = time.After(manager.options.retryInterval)
 </span>                }
-                <span class="cov9" title="135">stop := manager.ctx.Done()
+                <span class="cov9" title="142">stop := manager.ctx.Done()
                 if run != nil &amp;&amp; manager.ctx.Err() != nil </span>{
                         <span class="cov5" title="14">stop = nil // Retain ownership without spinning on cancellation.
 </span>                }
-                <span class="cov9" title="135">select </span>{
-                case &lt;-stop:<span class="cov5" title="17"></span>
-                case &lt;-videoChanged:<span class="cov4" title="10"></span>
-                case &lt;-changed:<span class="cov8" title="73"></span>
+                <span class="cov9" title="142">select </span>{
+                case &lt;-stop:<span class="cov5" title="18"></span>
+                case &lt;-videoChanged:<span class="cov5" title="14"></span>
+                case &lt;-changed:<span class="cov8" title="75"></span>
                 case &lt;-retry:
                         <span class="cov2" title="2">attempted = audioKey{}</span>
                 case &lt;-ended:
@@ -12110,20 +12128,20 @@ type audioView struct {
 }
 
 func (manager *audioManager) view(video capture.Info) (audioView, &lt;-chan struct{}) {
-        <span class="cov10" title="223">view := audioView{config: audioConfig{Status: "unavailable", Generation: "0"}}
+        <span class="cov10" title="233">view := audioView{config: audioConfig{Status: "unavailable", Generation: "0"}}
         if manager == nil </span>{
-                <span class="cov8" title="93">return view, nil
+                <span class="cov8" title="104">return view, nil
 </span>        }
-        <span class="cov9" title="130">manager.mu.Lock()
+        <span class="cov9" title="129">manager.mu.Lock()
         changed := manager.changed
         run := manager.run
         if manager.options.Device == "off" </span>{
                 <span class="cov3" title="5">view.config.Status = "off"
-</span>        } else <span class="cov9" title="125">if run != nil &amp;&amp; run.key.video == video.Generation &amp;&amp; run.ctx.Err() == nil &amp;&amp;
+</span>        } else <span class="cov8" title="124">if run != nil &amp;&amp; run.key.video == video.Generation &amp;&amp; run.ctx.Err() == nil &amp;&amp;
                 !run.failed &amp;&amp; run.source != nil &amp;&amp; !errors.Is(video.Err, capture.ErrClosed) </span>{
                 <span class="cov8" title="86">view.run = run
 </span>        }
-        <span class="cov9" title="130">manager.mu.Unlock()
+        <span class="cov9" title="129">manager.mu.Unlock()
         if view.run != nil </span>{
                 <span class="cov8" title="86">view.raw = view.run.source.Config()
                 view.config = audioConfig{
@@ -12131,7 +12149,7 @@ func (manager *audioManager) view(video capture.Info) (audioView, &lt;-chan stru
                         SampleRate: view.raw.Rate, Channels: view.raw.Channels,
 </span>                }
         }
-        <span class="cov9" title="130">return view, changed</span>
+        <span class="cov9" title="129">return view, changed</span>
 }
 
 func (manager *audioManager) current(view audioView) bool {
@@ -12263,44 +12281,51 @@ type inputEvent struct {
 }
 
 func decodeInput(data []byte) (inputEvent, error) {
-        <span class="cov10" title="59">var event inputEvent
+        <span class="cov10" title="66">var event inputEvent
         data = bytes.TrimSpace(data)
         if len(data) == 0 || data[0] != '{' </span>{
                 <span class="cov4" title="5">return event, ErrInput
 </span>        }
-        <span class="cov9" title="54">decoder := json.NewDecoder(bytes.NewReader(data))
+        <span class="cov9" title="61">decoder := json.NewDecoder(bytes.NewReader(data))
         decoder.DisallowUnknownFields()
         if err := decoder.Decode(&amp;event); err != nil </span>{
                 <span class="cov5" title="8">return event, fmt.Errorf("%w: %v", ErrInput, err)
 </span>        }
-        <span class="cov9" title="46">if decoder.Decode(new(any)) != io.EOF </span>{
+        <span class="cov9" title="53">if decoder.Decode(new(any)) != io.EOF </span>{
                 <span class="cov1" title="1">return event, ErrInput
 </span>        }
-        <span class="cov9" title="45">return event, nil</span>
+        <span class="cov9" title="52">return event, nil</span>
 }
 
 func (server *Server) read(ctx context.Context, conn socket, input *browserInput) error {
-        <span class="cov8" title="28">for </span>{
-                <span class="cov9" title="52">kind, data, err := conn.Read(ctx)
+        <span class="cov8" title="29">for </span>{
+                <span class="cov9" title="60">kind, data, err := conn.Read(ctx)
                 if err != nil </span>{
-                        <span class="cov7" title="22">return err
+                        <span class="cov7" title="23">return err
 </span>                }
-                <span class="cov8" title="30">if kind != websocket.MessageText </span>{
+                <span class="cov8" title="37">if kind != websocket.MessageText </span>{
                         <span class="cov1" title="1">return ErrInput
 </span>                }
-                <span class="cov8" title="29">event, err := decodeInput(data)
+                <span class="cov8" title="36">event, err := decodeInput(data)
                 if err != nil </span>{
                         <span class="cov2" title="2">return err
 </span>                }
-                <span class="cov8" title="27">if server.options.KeyLogger != nil </span>{
+                <span class="cov8" title="34">if server.options.KeyLogger != nil </span>{
                         <span class="cov2" title="2">server.options.KeyLogger.Debug("Web input", "message", string(data))
 </span>                }
-                <span class="cov8" title="27">if err := input.apply(ctx, event); err != nil </span>{
-                        <span class="cov4" title="4">if err := input.recover(ctx, err); err != nil </span>{
+                <span class="cov8" title="34">status, _ := input.statusWatch()
+                if status.inputError != "" &amp;&amp; event.Type != "retry_input" </span>{
+                        <span class="cov1" title="1">continue</span> // Discard input queued before the client saw the error.
+                }
+                <span class="cov8" title="33">if status.inputError == "" &amp;&amp; event.Type == "retry_input" </span>{
+                        <span class="cov0" title="0">continue</span> // A late probe must not open the transport for a healthy viewer.
+                }
+                <span class="cov8" title="33">if err := input.apply(ctx, event); err != nil </span>{
+                        <span class="cov5" title="7">if err := input.recover(ctx, err); err != nil </span>{
                                 <span class="cov3" title="3">return err
 </span>                        }
                 } else {
-                        <span class="cov7" title="23">input.setStatus("")
+                        <span class="cov7" title="26">input.setStatus(inputStatus{})
 </span>                }
         }
 }
@@ -12337,7 +12362,7 @@ type mappingConfig struct {
 }
 
 func pointerConfig(state hid.MappingState, generation, sequence uint64, detail string) mappingConfig {
-        <span class="cov10" title="206">return mappingConfig{
+        <span class="cov10" title="215">return mappingConfig{
                 MappingState: state, Revision: strconv.FormatUint(state.Revision, 10),
                 Capture:         mappingCaptureConfig{state.Capture, strconv.FormatUint(state.Capture.Generation, 10), strconv.FormatUint(state.Capture.Sequence, 10)},
                 FrameGeneration: strconv.FormatUint(generation, 10),
@@ -12345,32 +12370,37 @@ func pointerConfig(state hid.MappingState, generation, sequence uint64, detail s
 </span>        }
 }
 
+type inputStatus struct {
+        mappingError string
+        inputError   string
+}
+
 // The reader owns Browser; only status and the writer's frame barrier are shared.
 type browserInput struct {
         server  *Server
         browser *hid.Browser
         mu      sync.Mutex
-        status  string
+        status  inputStatus
         changed chan struct{}
         barrier struct{ revision, generation, sequence uint64 }
 }
 
 func (server *Server) newBrowserInput(browser *hid.Browser) *browserInput {
-        <span class="cov6" title="29">return &amp;browserInput{server: server, browser: browser, changed: make(chan struct{})}
+        <span class="cov6" title="30">return &amp;browserInput{server: server, browser: browser, changed: make(chan struct{})}
 </span>}
 
-func (input *browserInput) setStatus(detail string) {
-        <span class="cov6" title="24">input.mu.Lock()
+func (input *browserInput) setStatus(status inputStatus) {
+        <span class="cov6" title="30">input.mu.Lock()
         defer input.mu.Unlock()
-        if input.status != detail </span>{
-                <span class="cov2" title="2">input.status = detail
+        if input.status != status </span>{
+                <span class="cov4" title="6">input.status = status
                 close(input.changed)
                 input.changed = make(chan struct{})
 </span>        }
 }
 
-func (input *browserInput) statusWatch() (string, &lt;-chan struct{}) {
-        <span class="cov8" title="109">input.mu.Lock()
+func (input *browserInput) statusWatch() (inputStatus, &lt;-chan struct{}) {
+        <span class="cov9" title="153">input.mu.Lock()
         defer input.mu.Unlock()
         return input.status, input.changed
 </span>}
@@ -12384,9 +12414,9 @@ func wireUint(value string) (uint64, error) {
 }
 
 func (input *browserInput) checkGoal(event inputEvent) (uint64, error) {
-        <span class="cov4" title="10">state := input.server.mouse.Mapping()
+        <span class="cov5" title="11">state := input.server.mouse.Mapping()
         if event.Revision == "" &amp;&amp; state.Mode == "legacy" </span>{
-                <span class="cov4" title="9">return state.Revision, nil // Identity mode permits events without mapping tokens.
+                <span class="cov4" title="10">return state.Revision, nil // Identity mode permits events without mapping tokens.
 </span>        }
         <span class="cov1" title="1">revision, err := wireUint(event.Revision)
         if err != nil </span>{
@@ -12410,7 +12440,7 @@ func (input *browserInput) checkGoal(event inputEvent) (uint64, error) {
 }
 
 func (input *browserInput) apply(ctx context.Context, event inputEvent) error {
-        <span class="cov7" title="44">switch event.Type </span>{
+        <span class="cov7" title="50">switch event.Type </span>{
         case "mapping_set":
                 <span class="cov2" title="2">if event.Mapping == nil </span>{
                         <span class="cov0" title="0">return ErrInput
@@ -12419,22 +12449,22 @@ func (input *browserInput) apply(ctx context.Context, event inputEvent) error {
         case "mapping_reset":
                 <span class="cov1" title="1">return input.server.mouse.ResetMapping(ctx)</span>
         case "mousemove", "mousedown", "mouseup":
-                <span class="cov5" title="15">if event.X == nil || event.Y == nil || event.Buttons == nil || *event.Buttons &lt; 0 || *event.Buttons &gt; 7 </span>{
+                <span class="cov5" title="16">if event.X == nil || event.Y == nil || event.Buttons == nil || *event.Buttons &lt; 0 || *event.Buttons &gt; 7 </span>{
                         <span class="cov3" title="5">return ErrInput
 </span>                }
-                <span class="cov4" title="10">revision, err := input.checkGoal(event)
+                <span class="cov5" title="11">revision, err := input.checkGoal(event)
                 if err != nil </span>{
                         <span class="cov1" title="1">return err
 </span>                }
-                <span class="cov4" title="9">if event.Type == "mousemove" </span>{
-                        <span class="cov2" title="3">return input.browser.Move(hid.WithMappingRevision(ctx, revision), *event.X, *event.Y)
+                <span class="cov4" title="10">if event.Type == "mousemove" </span>{
+                        <span class="cov3" title="4">return input.browser.Move(hid.WithMappingRevision(ctx, revision), *event.X, *event.Y)
 </span>                }
                 <span class="cov4" title="6">return input.browser.ButtonsWithMode(hid.WithMappingRevision(ctx, revision), *event.X, *event.Y, *event.Buttons, event.ButtonMode)</span>
         case "keydown", "keyup":
-                <span class="cov5" title="14">if event.Code == nil </span>{
+                <span class="cov5" title="16">if event.Code == nil </span>{
                         <span class="cov2" title="2">return ErrInput
 </span>                }
-                <span class="cov5" title="12">return input.browser.Key(ctx, *event.Code, event.Type == "keydown")</span>
+                <span class="cov5" title="14">return input.browser.Key(ctx, *event.Code, event.Type == "keydown")</span>
         case "scroll":
                 <span class="cov2" title="3">if event.DeltaY == nil </span>{
                         <span class="cov2" title="2">return ErrInput
@@ -12442,6 +12472,8 @@ func (input *browserInput) apply(ctx context.Context, event inputEvent) error {
                 <span class="cov1" title="1">return input.browser.Scroll(ctx, int(math.Max(-127, math.Min(127, *event.DeltaY))))</span>
         case "release_all":
                 <span class="cov1" title="1">return input.browser.Release(ctx)</span>
+        case "retry_input":
+                <span class="cov2" title="3">return input.browser.Prepare(ctx)</span>
         case "shortcut":
                 <span class="cov3" title="5">if event.Keys == nil </span>{
                         <span class="cov2" title="2">return ErrInput
@@ -12453,17 +12485,28 @@ func (input *browserInput) apply(ctx context.Context, event inputEvent) error {
 }
 
 func (input *browserInput) recover(ctx context.Context, err error) error {
-        <span class="cov3" title="4">if !errors.Is(err, hid.ErrMapping) &amp;&amp; !errors.Is(err, hid.ErrMappingChanged) &amp;&amp;
+        <span class="cov4" title="7">transportFailed := errors.Is(err, hid.ErrTransport)
+        if ctx.Err() != nil || errors.Is(err, hid.ErrClosed) </span>{
+                <span class="cov1" title="1">return err
+</span>        }
+        <span class="cov4" title="6">if !transportFailed &amp;&amp; !errors.Is(err, hid.ErrMapping) &amp;&amp; !errors.Is(err, hid.ErrMappingChanged) &amp;&amp;
                 !errors.Is(err, hid.ErrMappingUnavailable) &amp;&amp; !errors.Is(err, hid.ErrCoordinates) </span>{
-                <span class="cov2" title="3">return err
+                <span class="cov2" title="2">return err
 </span>        }
-        <span class="cov1" title="1">cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
+        <span class="cov3" title="4">cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
         defer cancel()
-        if releaseErr := input.browser.Release(cleanup); releaseErr != nil </span>{
-                <span class="cov0" title="0">return errors.Join(err, releaseErr)
-</span>        }
-        <span class="cov1" title="1">input.setStatus(err.Error())
-        return nil</span>
+        releaseErr := input.browser.Release(cleanup)
+        switch </span>{
+        case transportFailed:
+                <span class="cov2" title="3">input.setStatus(inputStatus{inputError: err.Error()})</span>
+        case errors.Is(releaseErr, hid.ErrTransport):
+                <span class="cov0" title="0">input.setStatus(inputStatus{inputError: releaseErr.Error()})</span>
+        case releaseErr != nil:
+                <span class="cov0" title="0">return errors.Join(err, releaseErr)</span>
+        default:
+                <span class="cov1" title="1">input.setStatus(inputStatus{mappingError: err.Error()})</span>
+        }
+        <span class="cov3" title="4">return nil</span>
 }
 </pre>
 		
@@ -12495,21 +12538,21 @@ const (
 )
 
 func videoHeader(metadata capture.Metadata, sequence uint64) [mediaHeaderSize]byte {
-        <span class="cov10" title="24">var header [mediaHeaderSize]byte
+        <span class="cov10" title="25">var header [mediaHeaderSize]byte
         header[0], header[1] = videoMessage, mediaVersion
         binary.LittleEndian.PutUint16(header[2:], mediaHeaderSize)
         var flags uint32
         if metadata.TimestampFlags&amp;v4l2.TimestampMask == v4l2.TimestampMonotonic </span>{
-                <span class="cov9" title="22">flags |= flagMonotonic
+                <span class="cov9" title="23">flags |= flagMonotonic
                 binary.LittleEndian.PutUint64(header[24:], uint64(metadata.TimestampNS))
 </span>        }
-        <span class="cov10" title="24">if flags&amp;flagMonotonic != 0 &amp;&amp; metadata.TimestampFlags&amp;v4l2.TimestampEstimated != 0 </span>{
+        <span class="cov10" title="25">if flags&amp;flagMonotonic != 0 &amp;&amp; metadata.TimestampFlags&amp;v4l2.TimestampEstimated != 0 </span>{
                 <span class="cov1" title="1">flags |= flagEstimated
 </span>        }
-        <span class="cov10" title="24">if metadata.TimestampFlags&amp;v4l2.TimestampSourceMask == v4l2.TimestampStartOfExposure </span>{
-                <span class="cov9" title="21">flags |= flagStartOfExposure
+        <span class="cov10" title="25">if metadata.TimestampFlags&amp;v4l2.TimestampSourceMask == v4l2.TimestampStartOfExposure </span>{
+                <span class="cov9" title="22">flags |= flagStartOfExposure
 </span>        }
-        <span class="cov10" title="24">binary.LittleEndian.PutUint32(header[4:], flags)
+        <span class="cov10" title="25">binary.LittleEndian.PutUint32(header[4:], flags)
         binary.LittleEndian.PutUint64(header[8:], metadata.Generation)
         binary.LittleEndian.PutUint64(header[16:], sequence)
         binary.LittleEndian.PutUint32(header[32:], uint32(metadata.Width))
@@ -12518,7 +12561,7 @@ func videoHeader(metadata capture.Metadata, sequence uint64) [mediaHeaderSize]by
         if crop.Empty() </span>{
                 <span class="cov2" title="2">crop = image.Rect(0, 0, metadata.Width, metadata.Height)
 </span>        }
-        <span class="cov10" title="24">binary.LittleEndian.PutUint32(header[40:], uint32(crop.Min.X))
+        <span class="cov10" title="25">binary.LittleEndian.PutUint32(header[40:], uint32(crop.Min.X))
         binary.LittleEndian.PutUint32(header[44:], uint32(crop.Min.Y))
         binary.LittleEndian.PutUint32(header[48:], uint32(crop.Dx()))
         binary.LittleEndian.PutUint32(header[52:], uint32(crop.Dy()))
@@ -12613,21 +12656,21 @@ type socket interface {
 // Nil dependencies, FPS outside 0 through 120 and negative WriteTimeout return
 // [ErrOptions]. The caller must call [Server.Close] and [Server.Wait] to stop workers.
 func New(controller *hid.Controller, mouse *hid.Mouse, captures *capture.Manager, options Options) (*Server, error) {
-        <span class="cov8" title="53">if controller == nil || mouse == nil || captures == nil || options.FPS &lt; 0 || options.FPS &gt; 120 || options.WriteTimeout &lt; 0 </span>{
+        <span class="cov8" title="54">if controller == nil || mouse == nil || captures == nil || options.FPS &lt; 0 || options.FPS &gt; 120 || options.WriteTimeout &lt; 0 </span>{
                 <span class="cov4" title="6">return nil, ErrOptions
 </span>        }
-        <span class="cov7" title="47">if options.FPS == 0 </span>{
+        <span class="cov7" title="48">if options.FPS == 0 </span>{
                 <span class="cov7" title="42">options.FPS = 20
 </span>        }
-        <span class="cov7" title="47">if options.WriteTimeout == 0 </span>{
-                <span class="cov7" title="47">options.WriteTimeout = time.Second
+        <span class="cov7" title="48">if options.WriteTimeout == 0 </span>{
+                <span class="cov7" title="48">options.WriteTimeout = time.Second
 </span>        }
-        <span class="cov7" title="47">lifetime, cancel := context.WithCancel(context.Background())
+        <span class="cov7" title="48">lifetime, cancel := context.WithCancel(context.Background())
         server := &amp;Server{controller: controller, mouse: mouse, capture: captures, options: options, lifetime: lifetime, cancel: cancel}
         if options.Audio != nil </span>{
                 <span class="cov6" title="20">server.audio = newAudioManager(lifetime, captures, *options.Audio, options.Logger)
 </span>        }
-        <span class="cov7" title="47">return server, nil</span>
+        <span class="cov7" title="48">return server, nil</span>
 }
 
 // ServeHTTP serves public viewer assets and validates WebSocket admission.
@@ -12694,7 +12737,7 @@ func literalHost(host string) bool {
 }
 
 func (server *Server) serveConnection(conn socket) {
-        <span class="cov6" title="26">ctx, cancel := context.WithCancel(server.lifetime)
+        <span class="cov6" title="27">ctx, cancel := context.WithCancel(server.lifetime)
         defer cancel()
         defer conn.CloseNow()
         server.mu.Lock()
@@ -12702,22 +12745,22 @@ func (server *Server) serveConnection(conn socket) {
                 <span class="cov1" title="1">server.mu.Unlock()
                 return
 </span>        }
-        <span class="cov6" title="25">server.mu.Unlock()
+        <span class="cov6" title="26">server.mu.Unlock()
         subscription, err := server.capture.Subscribe()
         if err != nil </span>{
                 <span class="cov1" title="1">return
 </span>        }
-        <span class="cov6" title="24">defer subscription.Close()
+        <span class="cov6" title="25">defer subscription.Close()
         browser := hid.NewBrowser(server.controller, server.mouse)
         input := server.newBrowserInput(browser)
         written := make(chan error, 1)
         go func() </span>{
-                <span class="cov6" title="24">err := server.write(ctx, conn, subscription, input)
+                <span class="cov6" title="25">err := server.write(ctx, conn, subscription, input)
                 cancel()
                 _ = conn.CloseNow() // Wake Read even while the client sends no input.
                 written &lt;- err
 </span>        }()
-        <span class="cov6" title="24">readErr := server.read(ctx, conn, input)
+        <span class="cov6" title="25">readErr := server.read(ctx, conn, input)
         cancel()
         _ = conn.CloseNow()
         writeErr := &lt;-written
@@ -12728,7 +12771,7 @@ func (server *Server) serveConnection(conn socket) {
         if cleanupErr != nil &amp;&amp; !shutdownOwnsRelease &amp;&amp; server.options.Logger != nil </span>{
                 <span class="cov1" title="1">server.options.Logger.Warn("Web input cleanup failed", "error", cleanupErr)
 </span>        }
-        <span class="cov6" title="24">if server.options.Logger != nil </span>{
+        <span class="cov6" title="25">if server.options.Logger != nil </span>{
                 <span class="cov2" title="3">server.options.Logger.Debug("Web client ended", "error", errors.Join(readErr, writeErr))
 </span>        }
 }
@@ -12739,7 +12782,7 @@ func (server *Server) serveConnection(conn socket) {
 // of retained HID I/O.
 // Start [hid.Controller.Close] promptly, then call [Server.Wait] to join the handlers.
 func (server *Server) Close() {
-        <span class="cov8" title="59">server.mu.Lock()
+        <span class="cov8" title="60">server.mu.Lock()
         defer server.mu.Unlock()
         server.closed = true
         server.cancel()
@@ -12749,7 +12792,7 @@ func (server *Server) Close() {
 //
 // Call it after [Server.Close], when no new connection worker can be admitted.
 func (server *Server) Wait() {
-        <span class="cov8" title="52">server.workers.Wait()
+        <span class="cov8" title="53">server.workers.Wait()
         if server.audio != nil </span>{
                 <span class="cov6" title="22">&lt;-server.audio.done
 </span>        }
@@ -12788,22 +12831,22 @@ func serveAsset(output http.ResponseWriter, request *http.Request) {
 }
 
 func videoWriteTimeout(base time.Duration, payloadBytes int) time.Duration {
-        <span class="cov6" title="27">return max(base, time.Second+time.Duration(min(payloadBytes, v4l2.MaxImageBytes))*time.Second/(1&lt;&lt;20))
+        <span class="cov7" title="28">return max(base, time.Second+time.Duration(min(payloadBytes, v4l2.MaxImageBytes))*time.Second/(1&lt;&lt;20))
 </span>}
 
 func (server *Server) writeMessage(ctx context.Context, conn socket, kind websocket.MessageType, timeout time.Duration, parts ...[]byte) error {
-        <span class="cov9" title="106">ctx, cancel := context.WithTimeout(ctx, timeout)
+        <span class="cov9" title="109">ctx, cancel := context.WithTimeout(ctx, timeout)
         defer cancel()
         writer, err := conn.Writer(ctx, kind)
         if err != nil </span>{
                 <span class="cov2" title="3">return err
 </span>        }
-        <span class="cov9" title="103">for _, part := range parts </span>{
-                <span class="cov10" title="142">if _, err := writer.Write(part); err != nil </span>{
+        <span class="cov9" title="106">for _, part := range parts </span>{
+                <span class="cov10" title="146">if _, err := writer.Write(part); err != nil </span>{
                         <span class="cov2" title="2">return errors.Join(err, writer.Close())
 </span>                }
         }
-        <span class="cov9" title="101">return writer.Close()</span>
+        <span class="cov9" title="104">return writer.Close()</span>
 }
 </pre>
 		
@@ -12825,17 +12868,18 @@ import (
         "github.com/linkdata/autopaws/hid"
 )
 
-func (server *Server) configMessage(audio audioConfig, mapping mappingConfig, mcpClients []apiwire.MCPClient) []byte {
+func (server *Server) configMessage(audio audioConfig, mapping mappingConfig, inputError string, mcpClients []apiwire.MCPClient) []byte {
         // HID validates mapping numbers before publishing a snapshot.
-        <span class="cov7" title="63">data, _ := json.Marshal(struct {
+        <span class="cov7" title="65">data, _ := json.Marshal(struct {
                 Type            string              `json:"type"`
                 Audio           audioConfig         `json:"audio"`
                 Mapping         mappingConfig       `json:"mapping"`
+                InputError      string              `json:"input_error,omitempty"`
                 MouseButtonMode string              `json:"mouse_button_mode"`
                 KVMVersion      string              `json:"kvm_version,omitempty"`
                 MCPClients      []apiwire.MCPClient `json:"mcp_clients,omitempty"`
         }{
-                Type: "config", Audio: audio, Mapping: mapping, MouseButtonMode: server.mouse.ButtonMode(),
+                Type: "config", Audio: audio, Mapping: mapping, InputError: inputError, MouseButtonMode: server.mouse.ButtonMode(),
                 KVMVersion: server.options.KVMVersion, MCPClients: mcpClients,
         })
         return data
@@ -12850,26 +12894,26 @@ func validAudioBlock(block alsa.Block) bool {
 // write is the connection's sole application writer. Audio is dequeued only
 // immediately before its write: no PCM bridge goroutine or extra queue exists.
 func (server *Server) write(ctx context.Context, conn socket, videoSubscription *capture.Subscription, input *browserInput) error {
-        <span class="cov7" title="40">if err := ctx.Err(); err != nil </span>{
+        <span class="cov7" title="41">if err := ctx.Err(); err != nil </span>{
                 <span class="cov0" title="0">return err
 </span>        }
-        <span class="cov7" title="40">if server.audio != nil </span>{
+        <span class="cov7" title="41">if server.audio != nil </span>{
                 <span class="cov5" title="18">server.audio.subscribe()
                 defer server.audio.unsubscribe()
 </span>        }
-        <span class="cov7" title="40">var audioSubscription AudioSubscription
+        <span class="cov7" title="41">var audioSubscription AudioSubscription
         var attached *audioRun
         defer func() </span>{
-                <span class="cov7" title="40">if audioSubscription != nil </span>{
+                <span class="cov7" title="41">if audioSubscription != nil </span>{
                         <span class="cov5" title="12">audioSubscription.Close()
 </span>                }
         }()
-        <span class="cov7" title="40">var configured bool
+        <span class="cov7" title="41">var configured bool
         var lastConfig audioConfig
         var sequence uint64
         var mappingRevision, mappingGeneration, barrierSequence uint64
         var mappingReady bool
-        var lastDetail string
+        var lastInputStatus inputStatus
         var lastMapping string
         var mcpClients []apiwire.MCPClient
         var mcpChanged &lt;-chan struct{}
@@ -12877,40 +12921,40 @@ func (server *Server) write(ctx context.Context, conn socket, videoSubscription 
         if watchMCPClients != nil </span>{
                 <span class="cov0" title="0">mcpClients, mcpChanged = watchMCPClients()
 </span>        }
-        <span class="cov7" title="40">var nextVideo time.Time
+        <span class="cov7" title="41">var nextVideo time.Time
         var pendingVideo *capture.Frame
         timer := time.NewTimer(0)
         timer.Stop()
         defer timer.Stop()
         for </span>{
-                <span class="cov10" title="206">if err := ctx.Err(); err != nil </span>{
+                <span class="cov10" title="215">if err := ctx.Err(); err != nil </span>{
                         <span class="cov0" title="0">return err
 </span>                }
-                <span class="cov10" title="206">var mcpUpdate bool
+                <span class="cov10" title="215">var mcpUpdate bool
                 select </span>{
                 case &lt;-mcpChanged:
                         <span class="cov0" title="0">mcpClients, mcpChanged = watchMCPClients()
                         mcpUpdate = true</span>
-                default:<span class="cov10" title="206"></span>
+                default:<span class="cov10" title="215"></span>
                 }
-                <span class="cov10" title="206">video, videoChanged := server.capture.Watch()
+                <span class="cov10" title="215">video, videoChanged := server.capture.Watch()
                 state, mappingChanged := server.mouse.WatchMapping()
                 stable := state
                 stable.Capture = hid.MappingCapture{} // Ordinary capture sequence advances are not config changes.
                 encoded, _ := json.Marshal(stable)
                 mappingState := string(encoded)
-                var detail string
+                var status inputStatus
                 var statusChanged &lt;-chan struct{}
                 if input != nil </span>{
-                        <span class="cov8" title="109">detail, statusChanged = input.statusWatch()
+                        <span class="cov9" title="119">status, statusChanged = input.statusWatch()
 </span>                }
-                <span class="cov10" title="206">pointer := pointerConfig(state, video.Generation, barrierSequence, detail)
+                <span class="cov10" title="215">pointer := pointerConfig(state, video.Generation, barrierSequence, status.mappingError)
                 mappingChange := !configured || state.Revision != mappingRevision || video.Generation != mappingGeneration ||
                         pointer.Ready != mappingReady
                 if mappingChange </span>{
                         <span class="cov7" title="50">barrierSequence = sequence
                         if sequence != 0 </span>{
-                                <span class="cov4" title="6">barrierSequence = max(barrierSequence, state.Capture.Sequence)
+                                <span class="cov3" title="5">barrierSequence = max(barrierSequence, state.Capture.Sequence)
 </span>                        }
                         <span class="cov7" title="50">pointer.AfterSequence = strconv.FormatUint(barrierSequence, 10)
                         if input != nil </span>{
@@ -12919,7 +12963,7 @@ func (server *Server) write(ctx context.Context, conn socket, videoSubscription 
                                 input.mu.Unlock()
 </span>                        }
                 }
-                <span class="cov10" title="206">view, audioChanged := server.audio.view(video)
+                <span class="cov10" title="215">view, audioChanged := server.audio.view(video)
                 if view.run != attached </span>{
                         <span class="cov6" title="21">if audioSubscription != nil </span>{
                                 <span class="cov3" title="4">audioSubscription.Close()
@@ -12930,18 +12974,18 @@ func (server *Server) write(ctx context.Context, conn socket, videoSubscription 
                                 <span class="cov5" title="17">audioSubscription = attached.source.Subscribe()
 </span>                        }
                 }
-                <span class="cov10" title="206">if !configured || view.config != lastConfig || mappingChange || mappingState != lastMapping || detail != lastDetail || mcpUpdate </span>{
-                        <span class="cov7" title="63">if err := server.writeMessage(ctx, conn, websocket.MessageText, server.options.WriteTimeout, server.configMessage(view.config, pointer, mcpClients)); err != nil </span>{
+                <span class="cov10" title="215">if !configured || view.config != lastConfig || mappingChange || mappingState != lastMapping || status != lastInputStatus || mcpUpdate </span>{
+                        <span class="cov7" title="65">if err := server.writeMessage(ctx, conn, websocket.MessageText, server.options.WriteTimeout, server.configMessage(view.config, pointer, status.inputError, mcpClients)); err != nil </span>{
                                 <span class="cov1" title="1">return err
 </span>                        }
-                        <span class="cov7" title="62">lastConfig, configured = view.config, true
+                        <span class="cov7" title="64">lastConfig, configured = view.config, true
                         mappingRevision, mappingGeneration = state.Revision, video.Generation
                         mappingReady = pointer.Ready
-                        lastDetail = detail
+                        lastInputStatus = status
                         lastMapping = mappingState
                         continue</span> // Recheck recovery/config changes after the bounded send.
                 }
-                <span class="cov9" title="143">var audioReady &lt;-chan struct{}
+                <span class="cov9" title="150">var audioReady &lt;-chan struct{}
                 if audioSubscription != nil </span>{
                         <span class="cov7" title="59">audioReady = audioSubscription.Ready()
                         block, ok, err := audioSubscription.TryNext()
@@ -12964,27 +13008,27 @@ func (server *Server) write(ctx context.Context, conn socket, videoSubscription 
                                 <span class="cov5" title="17">continue</span>
                         }
                 }
-                <span class="cov9" title="121">if pendingVideo != nil &amp;&amp; !time.Now().Before(nextVideo) </span>{
+                <span class="cov9" title="128">if pendingVideo != nil &amp;&amp; !time.Now().Before(nextVideo) </span>{
                         // If audio occupied the writer, replace its held image with the
                         // newest frame already waiting in the original one-slot channel.
-                        <span class="cov6" title="22">select </span>{
+                        <span class="cov6" title="23">select </span>{
                         case event, ok := &lt;-videoSubscription.Events():
                                 <span class="cov0" title="0">if !ok </span>{
                                         <span class="cov0" title="0">return capture.ErrClosed
 </span>                                }
                                 <span class="cov0" title="0">pendingVideo = event.Frame</span>
-                        default:<span class="cov6" title="22"></span>
+                        default:<span class="cov6" title="23"></span>
                         }
-                        <span class="cov6" title="22">if pendingVideo == nil </span>{
+                        <span class="cov6" title="23">if pendingVideo == nil </span>{
                                 <span class="cov0" title="0">continue</span>
                         }
-                        <span class="cov6" title="22">metadata := pendingVideo.Metadata()
+                        <span class="cov6" title="23">metadata := pendingVideo.Metadata()
                         currentVideo := server.capture.Info()
                         if metadata.Generation != currentVideo.Generation </span>{
                                 <span class="cov0" title="0">pendingVideo = nil
                                 continue</span>
                         }
-                        <span class="cov6" title="22">if err := server.mouse.SetMappingCapture(ctx, hid.MappingCapture{
+                        <span class="cov6" title="23">if err := server.mouse.SetMappingCapture(ctx, hid.MappingCapture{
                                 Device: currentVideo.Device,
                                 Width:  metadata.Width, Height: metadata.Height, Crop: metadata.Crop,
                                 Generation: metadata.Generation, Sequence: metadata.DeliverySequence,
@@ -12992,27 +13036,27 @@ func (server *Server) write(ctx context.Context, conn socket, videoSubscription 
                                 <span class="cov0" title="0">return ctx.Err()
 </span>                        }
                         // A failed HID release can still bind healthy video. Verify its context below.
-                        <span class="cov6" title="22">bound := server.mouse.Mapping()
+                        <span class="cov6" title="23">bound := server.mouse.Mapping()
                         if bound.Capture.Device != currentVideo.Device || bound.Capture.Generation != metadata.Generation ||
                                 bound.Capture.Width != metadata.Width || bound.Capture.Height != metadata.Height || bound.Capture.Crop != metadata.Crop </span>{
                                 <span class="cov1" title="1">pendingVideo = nil
                                 continue</span>
                         }
-                        <span class="cov6" title="21">if bound.Revision != state.Revision </span>{
+                        <span class="cov6" title="22">if bound.Revision != state.Revision </span>{
                                 <span class="cov1" title="1">continue</span>
                         }
-                        <span class="cov6" title="20">if metadata.DeliverySequence &lt;= barrierSequence </span>{
+                        <span class="cov6" title="21">if metadata.DeliverySequence &lt;= barrierSequence </span>{
                                 <span class="cov0" title="0">pendingVideo = nil
                                 continue</span>
                         }
-                        <span class="cov6" title="20">sequence = metadata.DeliverySequence
+                        <span class="cov6" title="21">sequence = metadata.DeliverySequence
                         header := videoHeader(metadata, sequence)
                         started := time.Now()
                         payload := pendingVideo.JPEG()
                         if err := server.writeMessage(ctx, conn, websocket.MessageBinary, videoWriteTimeout(server.options.WriteTimeout, len(payload)), header[:], payload); err != nil </span>{
                                 <span class="cov1" title="1">return fmt.Errorf("write video: %w", err)
 </span>                        }
-                        <span class="cov5" title="19">pendingVideo = nil
+                        <span class="cov6" title="20">pendingVideo = nil
                         nextVideo = time.Now().Add(time.Second / time.Duration(server.options.FPS))
                         if audioSubscription != nil &amp;&amp; time.Since(started) &gt;= alsa.ServerQueueBudget </span>{
                                 // A long video send must not drain its accumulated audio burst.
@@ -13021,34 +13065,34 @@ func (server *Server) write(ctx context.Context, conn socket, videoSubscription 
                                 audioSubscription = nil
                                 attached = nil
 </span>                        }
-                        <span class="cov5" title="19">continue</span>
+                        <span class="cov6" title="20">continue</span>
                 }
-                <span class="cov8" title="99">videoEvents := videoSubscription.Events()
+                <span class="cov8" title="105">videoEvents := videoSubscription.Events()
                 var due &lt;-chan time.Time
                 if delay := time.Until(nextVideo); delay &gt; 0 </span>{
-                        <span class="cov6" title="26">videoEvents = nil // Leave video in its latest slot until pacing permits.
+                        <span class="cov6" title="30">videoEvents = nil // Leave video in its latest slot until pacing permits.
                         timer.Reset(delay)
                         due = timer.C
 </span>                }
-                <span class="cov8" title="99">select </span>{
+                <span class="cov8" title="105">select </span>{
                 case &lt;-ctx.Done():
-                        <span class="cov7" title="36">timer.Stop()
+                        <span class="cov7" title="37">timer.Stop()
                         return ctx.Err()</span>
                 case &lt;-videoChanged:<span class="cov2" title="2"></span>
                 case &lt;-mappingChanged:<span class="cov4" title="6"></span>
-                case &lt;-statusChanged:<span class="cov1" title="1"></span>
+                case &lt;-statusChanged:<span class="cov3" title="5"></span>
                 case &lt;-mcpChanged:<span class="cov0" title="0"></span>
                 case &lt;-audioChanged:<span class="cov3" title="5"></span>
                 case &lt;-audioReady:<span class="cov6" title="20"></span>
                 case &lt;-due:<span class="cov3" title="5"></span>
                 case event, ok := &lt;-videoEvents:
-                        <span class="cov6" title="24">if !ok </span>{
+                        <span class="cov6" title="25">if !ok </span>{
                                 <span class="cov0" title="0">timer.Stop()
                                 return capture.ErrClosed
 </span>                        }
-                        <span class="cov6" title="24">pendingVideo = event.Frame</span> // Failure events keep the subscription repairable.
+                        <span class="cov6" title="25">pendingVideo = event.Frame</span> // Failure events keep the subscription repairable.
                 }
-                <span class="cov7" title="63">timer.Stop()</span>
+                <span class="cov8" title="68">timer.Stop()</span>
         }
 }
 </pre>
