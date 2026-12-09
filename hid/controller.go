@@ -24,6 +24,17 @@ type Transport interface {
 // ErrClosed means the controller no longer admits input actions.
 var ErrClosed = errors.New("HID controller closed")
 
+// ErrTransport marks failures preparing or writing to the input transport.
+var ErrTransport = errors.New("HID transport failed")
+
+type transportError struct{ error }
+
+func (err transportError) Is(target error) bool {
+	return target == ErrTransport && !errors.Is(err.error, context.Canceled)
+}
+
+func (err transportError) Unwrap() error { return err.error }
+
 // Controller serializes complete keyboard and mouse actions on one transport.
 //
 // It supports one operator; it does not merge independently held input.
@@ -134,7 +145,7 @@ func (controller *Controller) run(ctx context.Context, release releaseMask, exec
 func (controller *Controller) prepare(ctx context.Context) (bool, error) {
 	generation, err := controller.transport.Prepare(ctx)
 	if err != nil {
-		return false, err
+		return false, transportError{err}
 	}
 	changed := !controller.prepared || controller.generation != generation
 	if changed {
@@ -197,13 +208,15 @@ func (controller *Controller) writeReport(ctx context.Context, frame []byte) err
 	if held != nil {
 		*pending |= *held | frame[6]
 	}
-	err := controller.transport.WriteFrame(ctx, frame)
-	if err == nil && held != nil {
+	if err := controller.transport.WriteFrame(ctx, frame); err != nil {
+		return transportError{err}
+	}
+	if held != nil {
 		*held = frame[6]
 		*pending = 0
 		controller.buttons = controller.absoluteButtons | controller.relativeButtons
 	}
-	return err
+	return nil
 }
 
 type cleanupAttempt struct {
@@ -287,7 +300,7 @@ func (controller *Controller) cleanup(attempt *cleanupAttempt, release releaseMa
 		attempt.keyboard = true
 		err := controller.transport.WriteFrame(attempt.ctx, ch9329.Keyboard(0))
 		if err != nil {
-			attempt.err = errors.Join(attempt.err, fmt.Errorf("release keyboard: %w", err))
+			attempt.err = errors.Join(attempt.err, fmt.Errorf("release keyboard: %w", transportError{err}))
 		}
 	}
 	if release&releaseMouse != 0 && !attempt.mouseAbsolute {

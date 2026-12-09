@@ -65,12 +65,19 @@ func (server *Server) read(ctx context.Context, conn socket, input *browserInput
 		if server.options.KeyLogger != nil {
 			server.options.KeyLogger.Debug("Web input", "message", string(data))
 		}
+		status, _ := input.statusWatch()
+		if status.inputError != "" && event.Type != "retry_input" {
+			continue // Discard input queued before the client saw the error.
+		}
+		if status.inputError == "" && event.Type == "retry_input" {
+			continue // A late probe must not open the transport for a healthy viewer.
+		}
 		if err := input.apply(ctx, event); err != nil {
 			if err := input.recover(ctx, err); err != nil {
 				return err
 			}
 		} else {
-			input.setStatus("")
+			input.setStatus(inputStatus{})
 		}
 	}
 }

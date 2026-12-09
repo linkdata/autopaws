@@ -20,16 +20,21 @@ import (
 )
 
 type inputTransport struct {
-	mu       sync.Mutex
-	frames   [][]byte
-	prepares int
-	hook     func(context.Context, []byte) error
+	mu         sync.Mutex
+	frames     [][]byte
+	prepares   int
+	prepareErr error
+	hook       func(context.Context, []byte) error
 }
 
 func (transport *inputTransport) Prepare(ctx context.Context) (uint64, error) {
 	transport.mu.Lock()
 	transport.prepares++
+	err := transport.prepareErr
 	transport.mu.Unlock()
+	if err != nil {
+		return 0, err
+	}
 	return 1, ctx.Err()
 }
 

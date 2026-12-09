@@ -172,8 +172,17 @@ than the barrier. Every positioned input from the page carries `revision`,
 `frame_generation` and `frame_sequence` from its displayed image. Stale mappings,
 unconfigured input and mapped coordinates outside the HID range return a nonfatal
 `config.mapping.error` status and release held input; they do not reconnect.
-Clients may omit these fields only in legacy mode. `release_all` always
-remains available regardless of mapping readiness.
+Clients may omit these fields only in legacy mode. `release_all` remains
+available regardless of mapping readiness.
+
+An input transport failure leaves media streaming and adds `input_error` to
+`config`. The client discards queued and held input locally and sends
+`retry_input` at one-second intervals while the error is present. The server
+attempts held-input cleanup and discards queued input and mapping changes for
+that connection until a retry verifies transport preparation. Discarded messages
+still require valid WebSocket framing and a decodable JSON object. The viewer
+pauses mapping controls while input is unavailable. A config without `input_error`
+permits fresh input. Interrupted actions are never replayed.
 
 Send one JSON object per text WebSocket message, up to 32768 bytes. Required
 fields reject null or wrong types. Coordinates and masks must be integer JSON values. Unknown object
@@ -188,6 +197,7 @@ semantics apply. Fields belonging to another recognized event type are ignored.
 |`mousedown`, `mouseup`|`x`, `y`, `buttons` integers|Apply the complete authoritative button mask at that position. |
 |`scroll`|`deltaY` number|Signed wheel amount, clamped to −127…127 then truncated toward zero. Held buttons are preserved. |
 |`release_all`|none|Release this connection's held keyboard and mouse classes; a passive connection sends nothing. |
+|`retry_input`|none|Check transport readiness after `input_error`. Ignored when input is healthy. |
 |`shortcut`|`keys` nonempty array of physical-code strings|One validated chord: press, 10 ms, restore prior held keyboard state. |
 |`mapping_set`|`mapping` object|Set `mode` or apply complete `geometry` in the shared KVM mapping. |
 |`mapping_reset`|none|Clear geometry and readiness; extended mode stays gated. |

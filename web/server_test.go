@@ -104,6 +104,78 @@ func TestWebSocketVideoUsesSharedCaptureAndUnchangedJPEG(t *testing.T) {
 	}
 }
 
+func TestViewerKeepsVideoAndRecoversAfterInputFailure(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		fixture := newFixture(t, Options{FPS: 120})
+		missing := errors.New("serial: no CH340/CH341 serial device found")
+		writeFailure := errors.New("serial write failed")
+		fixture.transport.prepareErr = missing
+		fixture.transport.hook = func(_ context.Context, frame []byte) error {
+			if bytes.Equal(frame, ch9329.Keyboard(0, 5)) {
+				return writeFailure
+			}
+			return nil
+		}
+		conn := newFakeSocket()
+		done := make(chan struct{})
+		go func() { fixture.server.serveConnection(conn); close(done) }()
+		t.Cleanup(func() { _ = conn.CloseNow(); receive(t, done) })
+		send := func(message string) {
+			t.Helper()
+			select {
+			case conn.input <- socketMessage{websocket.MessageText, []byte(message)}:
+			case <-conn.closed:
+				t.Fatalf("connection closed before %s", message)
+			}
+		}
+		status := func(want error) {
+			t.Helper()
+			message := receive(t, conn.output)
+			var config struct {
+				InputError string `json:"input_error"`
+			}
+			if message.kind != websocket.MessageText || json.Unmarshal(message.data, &config) != nil ||
+				(want == nil && config.InputError != "") || (want != nil && !strings.Contains(config.InputError, want.Error())) {
+				t.Fatalf("expected input status %v, got %s", want, message.data)
+			}
+		}
+		status(nil)
+		send(`{"type":"mousemove","x":128,"y":256,"buttons":0}`)
+		status(missing)
+		before, _ := fixture.transport.snapshot()
+		send(`{"type":"keydown","code":"KeyA"}`)
+		synctest.Wait()
+		if prepares, reports := fixture.transport.snapshot(); prepares != before || len(reports) != 0 {
+			t.Fatal("paused input reached the transport")
+		}
+		send(`{"type":"retry_input"}`)
+		synctest.Wait()
+		if prepares, reports := fixture.transport.snapshot(); prepares != before+1 || len(reports) != 0 {
+			t.Fatal("failed retry did not probe the transport without sending input")
+		}
+		jpeg := sourceJPEG(t)
+		fixture.source.frames <- sourceFrame(jpeg, 1)
+		if message := receive(t, conn.output); message.kind != websocket.MessageBinary || !bytes.Equal(message.data[mediaHeaderSize:], jpeg) {
+			t.Fatal("failed retry changed input status or interrupted video")
+		}
+		fixture.transport.mu.Lock()
+		fixture.transport.prepareErr = nil
+		fixture.transport.mu.Unlock()
+		send(`{"type":"retry_input"}`)
+		status(nil)
+		send(`{"type":"keydown","code":"KeyB"}`)
+		status(writeFailure)
+		send(`{"type":"retry_input"}`)
+		status(nil)
+		send(`{"type":"keydown","code":"KeyC"}`)
+		synctest.Wait()
+		want := [][]byte{ch9329.Keyboard(0, 5), ch9329.Keyboard(0), ch9329.MouseRelative(0, 0, 0, 0), ch9329.Keyboard(0, 6)}
+		if _, reports := fixture.transport.snapshot(); !reflect.DeepEqual(reports, want) {
+			t.Fatalf("input replayed or cleanup failed: got %x, want %x", reports, want)
+		}
+	})
+}
+
 func TestWebSocketDefaultOriginCheckRejectsCrossOrigin(t *testing.T) {
 	fixture := newFixture(t, Options{})
 	httpServer := httptest.NewServer(fixture.server)

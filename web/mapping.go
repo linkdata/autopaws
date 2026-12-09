@@ -37,12 +37,17 @@ func pointerConfig(state hid.MappingState, generation, sequence uint64, detail s
 	}
 }
 
+type inputStatus struct {
+	mappingError string
+	inputError   string
+}
+
 // The reader owns Browser; only status and the writer's frame barrier are shared.
 type browserInput struct {
 	server  *Server
 	browser *hid.Browser
 	mu      sync.Mutex
-	status  string
+	status  inputStatus
 	changed chan struct{}
 	barrier struct{ revision, generation, sequence uint64 }
 }
@@ -51,17 +56,17 @@ func (server *Server) newBrowserInput(browser *hid.Browser) *browserInput {
 	return &browserInput{server: server, browser: browser, changed: make(chan struct{})}
 }
 
-func (input *browserInput) setStatus(detail string) {
+func (input *browserInput) setStatus(status inputStatus) {
 	input.mu.Lock()
 	defer input.mu.Unlock()
-	if input.status != detail {
-		input.status = detail
+	if input.status != status {
+		input.status = status
 		close(input.changed)
 		input.changed = make(chan struct{})
 	}
 }
 
-func (input *browserInput) statusWatch() (string, <-chan struct{}) {
+func (input *browserInput) statusWatch() (inputStatus, <-chan struct{}) {
 	input.mu.Lock()
 	defer input.mu.Unlock()
 	return input.status, input.changed
@@ -134,6 +139,8 @@ func (input *browserInput) apply(ctx context.Context, event inputEvent) error {
 		return input.browser.Scroll(ctx, int(math.Max(-127, math.Min(127, *event.DeltaY))))
 	case "release_all":
 		return input.browser.Release(ctx)
+	case "retry_input":
+		return input.browser.Prepare(ctx)
 	case "shortcut":
 		if event.Keys == nil {
 			return ErrInput
@@ -145,15 +152,26 @@ func (input *browserInput) apply(ctx context.Context, event inputEvent) error {
 }
 
 func (input *browserInput) recover(ctx context.Context, err error) error {
-	if !errors.Is(err, hid.ErrMapping) && !errors.Is(err, hid.ErrMappingChanged) &&
+	transportFailed := errors.Is(err, hid.ErrTransport)
+	if ctx.Err() != nil || errors.Is(err, hid.ErrClosed) {
+		return err
+	}
+	if !transportFailed && !errors.Is(err, hid.ErrMapping) && !errors.Is(err, hid.ErrMappingChanged) &&
 		!errors.Is(err, hid.ErrMappingUnavailable) && !errors.Is(err, hid.ErrCoordinates) {
 		return err
 	}
 	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), time.Second)
 	defer cancel()
-	if releaseErr := input.browser.Release(cleanup); releaseErr != nil {
+	releaseErr := input.browser.Release(cleanup)
+	switch {
+	case transportFailed:
+		input.setStatus(inputStatus{inputError: err.Error()})
+	case errors.Is(releaseErr, hid.ErrTransport):
+		input.setStatus(inputStatus{inputError: releaseErr.Error()})
+	case releaseErr != nil:
 		return errors.Join(err, releaseErr)
+	default:
+		input.setStatus(inputStatus{mappingError: err.Error()})
 	}
-	input.setStatus(err.Error())
 	return nil
 }
