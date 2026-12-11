@@ -9,9 +9,9 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-const setupInstructions = "Start with setup({}). Follow each checklist and handoff sequentially before application work. Run setup again if the target computer or its display/input-source settings change."
+const setupInstructions = "Start with setup({}). Follow each checklist and handoff sequentially before application work. Run setup again if the target computer or its display/input-source settings change. Input tools handle the configured post-input delay. Do not add manual sleeps between input and observation."
 
-const setupRunRules = `- [ ] Follow steps in order; run calls sequentially.@wait_rule@
+const setupRunRules = `- [ ] Follow steps in order. Run calls sequentially and await each result.@wait_rule@
 `
 
 const setupInputRules = `- [ ] No mouse input or capture changes before setup_pointer; no extra keyboard trials.
@@ -26,20 +26,29 @@ const setupChecklist = `- [ ] capture_screen({})
 const setupLauncherRecovery = `- [ ] Wrong launcher text: capture_screen({}) once. Still wrong: send_key({"key":"escape"}); stop and ask the user to open/focus an idle terminal on capture.
 `
 
-const setupKeyboardProbe = "aA qQ yY zZ & ? #"
+const setupKeyboardProbe = `send_key_sequence({"steps":[{"key":"0x1d","modifiers":["shift"]},{"key":"0x1f","modifiers":["shift"]},{"key":"0x20","modifiers":["shift"]},{"key":"0x2d"},{"key":"0x24","modifiers":["shift"]},{"key":"0x13","modifiers":["shift"]}]})`
 
-const setupKeyboardCheck = `- [ ] list_keyboard_layouts({}); prefer known host layout, otherwise the configured map as a guess. set_keyboard_layout({"layout":"NAME"}).
-- [ ] @probe@ Visually compare every character exactly.
-`
+const setupKeyboardSignatures = "   `Z@#-&P`→`us104`\n" +
+	"   `Z\"£-&P`→`uk105`\n" +
+	"   `Y\"§ß/P`→`de105`\n" +
+	"   `W23)7P`→`fr105`\n" +
+	"   `Z\"#-'P`→`jp106`\n" +
+	"   `Z\"#+/P`→`se105`\n"
 
-const setupKeyboardVerified = `- [ ] Match and empty: continue; otherwise stop and ask user for help. No other candidates or Enter/commands before verification.
+const setupKeyboardCheck = `- [ ] list_keyboard_layouts({}).
+- [ ] At the empty prompt, run once without Enter. ` + setupKeyboardProbe + `; capture_screen({}).
+- [ ] Match the full input (exclude prompt and cursor) exactly to one listed, error-free map with source "builtin". If unmatched, ambiguous or unreadable, stop and ask for the input source. No retries or more input.
+
+` + setupKeyboardSignatures
+
+const setupKeyboardSelect = `- [ ] Once input is empty, set_keyboard_layout({"layout":"NAME"}) with the matched name. On clearing or selection failure, stop and ask.
 `
 
 const setupKeyboardPowerShell = setupKeyboardCheck + `- [ ] @clear_powershell@ Verify empty input.
-` + setupKeyboardVerified
+` + setupKeyboardSelect
 
 const setupKeyboardPOSIX = setupKeyboardCheck + `- [ ] @clear_posix@ Verify empty input.
-` + setupKeyboardVerified
+` + setupKeyboardSelect
 
 const setupPager = `- [ ] More pages: send_key({"key":"space"}); capture_screen({}). Exit any active pager before next command: send_key({"key":"q"}).
 `
@@ -117,7 +126,6 @@ func renderSetup(checklist string, vision bool) string {
 		"@launch_terminal@":     {`send_key({"key":"enter"})`, "A focused terminal with an idle prompt is visible on this screen."},
 		"@linux_shortcut@":      {`send_key({"key":"t","modifiers":["ctrl","alt"]})`, "A focused terminal with an idle prompt is visible on this screen."},
 		"@gnome_search@":        {`send_key({"key":"super"})`, "GNOME search is visible and focused."},
-		"@probe@":               {`type_text({"text":"` + setupKeyboardProbe + `","raw":true})`, "The keyboard test text is visible."},
 		"@clear_powershell@":    {`send_key({"key":"home","modifiers":["ctrl"]})`, "The terminal input row is empty."},
 		"@clear_posix@":         {`send_key({"key":"0x18","modifiers":["ctrl"]})`, "The terminal input row is empty."},
 		"@query_enter@":         {`send_key({"key":"enter"})`, "Command output is visible below the command line."},

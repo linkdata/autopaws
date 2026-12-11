@@ -104,22 +104,26 @@ Windows uses `EnumDisplaySettings` for physical pixel geometry, avoiding
 DPI-virtualized screen bounds. Missing tools or a failed query stop setup.
 
 Numbered steps provide concrete JSON calls, typed target queries and pointer
-templates using observed values. With configured vision, launcher and command actions use
+templates using observed values. Await each input call and observe the result
+directly. The MCP server handles the configured post-input delay, so an extra
+sleep is unnecessary. With configured vision, launcher and command actions use
 `wait_for`: require `condition_met` and inspect the returned image before
-continuing. That image establishes coordinates without another capture. Pointer checks always use a fresh `capture_screen`. Without
+continuing. That image establishes coordinates for later pointer actions. Keyboard
+identification and pointer checks always use a fresh `capture_screen`. Without
 vision, other actions also use input followed by `capture_screen`. A failed or
-uncertain wait stops setup without replaying input. Vision checks readiness;
-it does not verify exact keyboard-test text.
+uncertain wait stops setup without replaying input.
 
 Each checklist moves forward or stops for clarification; children do not return
 to parent checklists. OS checklists open a terminal only when needed, then
 confirm it is on the captured display, visible, focused and at an empty prompt
 before typing any probe or command. If it opens elsewhere, stop and ask the user
 to move it.
-Start with the known host keyboard layout, or the configured map as a guess.
-Select it and type one `aA qQ yY zZ & ? #` probe without Enter. Visually verify an
-exact match, clear the line with the checklist's keys, and verify an empty prompt.
-Ask the user if the text or clearing is uncertain; otherwise continue.
+Send the checklist's six physical key presses in one call without Enter. Read
+the entire active input from one screenshot and compare it with the six reference
+strings. Require exactly one match to an available, error-free built-in layout.
+If the screenshot is unreadable or has no unique match, stop and ask the user for
+the target's active input source before sending more keys. On a match, clear the
+line, verify the empty prompt, and select the matched map before running commands.
 Wrong launcher text stops the flow for the user to open/focus a terminal.
 Display checklists inspect the target before comparing autopaws configuration.
 `setup_pointer` requires a verified native-pixel match, using target queries or
